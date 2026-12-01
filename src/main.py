@@ -1,67 +1,74 @@
-"""Startet das Gesamtsystem, solange es noch kein Frontend gibt.
-
-Übernimmt die Rolle des Frontends aus dem Sequenzdiagramm im Wiki (Architektur): Die Befehle
-kommen über die Tastatur. Kamera und Arduino bleiben zwischen den Befehlen verbunden.
+"""Terminal-Frontend, bis es gui.py gibt: bedient den Controller genau wie später die GUI.
 
 Aus dem Ordner src/ starten:
   python main.py
 
-Befehle:
+Befehle, jeweils mit Enter:
   e   Strecke einrichten (Spur aus config.LANE), das Auto fährt dabei eine langsame Runde
   s   Langsam zum Start fahren und dort anhalten
-  f   Fahren, Strg+C stoppt und führt zurück ins Menü
-  q   Beenden
+  f   Fahren
+  x   Stopp
+  t   Telemetrie einmal ausgeben
+  q   Beenden (Strg+C ebenso)
+
+Der Controller arbeitet im Hintergrund weiter, während hier auf die Eingabe gewartet wird.
 """
 
 from __future__ import annotations
 
-import config
-import control
-from arduino import close, connect
-from perception.perception import Perception
-from perception.track_detector import TrackError
+from control import Controller
 
-MENU = "\n[e] Strecke einrichten   [s] Zum Start fahren   [f] Fahren   [q] Beenden: "
+MENU = "\n[e] Einrichten  [s] Zum Start  [f] Fahren  [x] Stopp  [t] Telemetrie  [q] Beenden: "
+
+
+def format_number(value: float | None, digits: int = 0) -> str:
+    return "-" if value is None else f"{value:.{digits}f}"
+
+
+def print_telemetry(controller: Controller) -> None:
+    telemetry = controller.get_telemetry()
+    print(
+        f"Befehl {telemetry.running_command}, {telemetry.fps} fps, "
+        f"Arduino {'verbunden' if telemetry.arduino_connected else 'fehlt'}, "
+        f"Strecke {'eingerichtet' if telemetry.lane_polygon is not None else 'fehlt'}"
+    )
+    snapshot = telemetry.snapshot
+    if snapshot is not None:
+        speed_m_per_s = None if snapshot.speed_mm_per_s is None else snapshot.speed_mm_per_s / 1000
+        print(
+            f"Auto {'nicht erkannt' if snapshot.position_px is None else snapshot.position_px}, "
+            f"Position {format_number(snapshot.position_mm)} mm, "
+            f"Geschwindigkeit {format_number(speed_m_per_s, 2)} m/s, "
+            f"State {snapshot.state}, Aktion {format_number(snapshot.action, 2)}, "
+            f"Throttle {snapshot.throttle}"
+        )
+    if telemetry.message:
+        print(f"Meldung: {telemetry.message}")
+    if not telemetry.worker_running:
+        print("Die Steuerung ist abgestürzt (Fehler steht oben im Terminal), bitte neu starten.")
 
 
 def main() -> None:
-    connect()
-    perception = Perception()
+    controller = Controller()
+    actions = {
+        "e": controller.start_track_setup,
+        "s": controller.start_drive_to_start,
+        "f": controller.start_driving,
+        "x": controller.stop,
+    }
     try:
         while True:
             command = input(MENU).strip().lower()
-            if command == "e":
-                try:
-                    control.set_up_track(perception, config.LANE)
-                    print("Strecke eingerichtet.")
-                except TrackError as error:
-                    print(f"[FEHLER] {error}")
-                except KeyboardInterrupt:
-                    print("\nEinrichten abgebrochen.")
-            elif command == "s":
-                print("Fahre zum Start, Strg+C stoppt.")
-                try:
-                    control.drive_to_start(perception)
-                    print("Auto steht am Start.")
-                except TrackError as error:  # z. B. noch keine Strecke eingerichtet
-                    print(f"[FEHLER] {error}")
-                except KeyboardInterrupt:
-                    print("\nGestoppt.")
-            elif command == "f":
-                print("Fahre, Strg+C stoppt.")
-                try:
-                    control.drive(perception)
-                except TrackError as error:  # z. B. noch keine Strecke eingerichtet
-                    print(f"[FEHLER] {error}")
-                except KeyboardInterrupt:
-                    print("\nGestoppt.")
-            elif command == "q":
+            if command == "q":
                 break
-    except KeyboardInterrupt:  # Strg+C im Menü beendet
+            if command == "t":
+                print_telemetry(controller)
+            elif command in actions:
+                actions[command]()
+    except (KeyboardInterrupt, EOFError):
         print()
     finally:
-        perception.close()
-        close()
+        controller.close()
 
 
 if __name__ == "__main__":

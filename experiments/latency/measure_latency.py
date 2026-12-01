@@ -52,14 +52,15 @@ def main() -> None:
 
             # Ein paar Bilder verwerfen, damit die Startposition aus einem frischen Bild kommt
             for _ in range(5):
-                start_position_mm, _, _ = next(measurements)
+                start_position_mm = next(measurements).position_mm
             if start_position_mm is None:
                 print(f"Versuch {trial}: Auto nicht erkannt, übersprungen")
                 continue
 
             set_throttle(STEP_THROTTLE)
             command_time = time.perf_counter()
-            for position_mm, _, _ in measurements:
+            for snapshot in measurements:
+                position_mm = snapshot.position_mm
                 elapsed_seconds = time.perf_counter() - command_time
                 if elapsed_seconds > TIMEOUT_SECONDS:
                     print(f"Versuch {trial}: keine Bewegung erkannt")

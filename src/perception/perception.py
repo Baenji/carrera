@@ -1,14 +1,16 @@
-"""Wahrnehmung: Strecke einrichten und pro Kamerabild Position und Geschwindigkeit des Autos liefern.
+"""Wahrnehmung: Strecke einrichten und pro Kamerabild einen Snapshot mit Position und Geschwindigkeit liefern.
 
 Einrichten, einmal pro Aufbau (Ergebnis landet in track_map.json und wird beim Start geladen):
   detect_track(lane)   AprilTags erkennen -> tag_list und Anfang des Startteils. Das Auto steht.
   record_lap()         Das Auto fährt eine langsame Runde -> Polygon der Spur und Nullpunkt.
+                       Liefert dabei pro Bild einen Snapshot, damit der Aufrufer mitschauen und
+                       abbrechen kann.
 
-Fahren:
+Messen:
   generate_measurements()   Synchroner Generator: wartet auf das nächste Kamerabild, verarbeitet
-                            es und liefert (Position in mm ab Start, Geschwindigkeit in mm/s, Status).
-                            Status ist "erkannt" oder "nicht erkannt", dann sind Position und
-                            Geschwindigkeit None.
+                            es und liefert einen Snapshot (siehe snapshot.py) mit Bild, Position in
+                            px und mm ab Start und Geschwindigkeit in mm/s. Ohne eingerichtete
+                            Strecke gibt es nur die Position in px.
 
 Die Geschwindigkeit ist übernommen aus experiments/car_to_track/car_speed.py. Sie wird über die
 letzten SPEED_WINDOW_SECONDS gemittelt, weil schon wenige Pixel Jitter von Frame zu Frame große
@@ -29,17 +31,19 @@ import time
 from collections import deque
 from typing import Iterator
 
+import numpy as np
+
 import config
 import track_parts
 from perception import camera, car_tracker, track_detector, track_map
 from perception.track_detector import TrackError
+from snapshot import Snapshot
 
 # s: über diese Zeit wird die Geschwindigkeit gemittelt. Der Wert hinkt etwa um die halbe
 # Fensterlänge hinterher. Kleiner = schneller, aber unruhiger.
 SPEED_WINDOW_SECONDS = 0.1
 REFERENCE_FRAMES = 30  # aus so vielen Bildern wird das Referenzbild gemittelt
 DETECT_FRAMES = 10  # über so viele Bilder werden die AprilTags gemittelt
-LAP_TIMEOUT_SECONDS = 60.0  # so lange darf die langsame Runde beim Einrichten dauern
 
 
 def calculate_speed(
@@ -85,18 +89,25 @@ class Perception:
         print(f"[strecke] tag_list = {tag_list}, Spur {lane}: {lane_length_mm:.0f} mm")
         self.detected_track = (tag_list, lane, start_point_px)
 
-    def record_lap(self) -> None:
+    def record_lap(self) -> Iterator[Snapshot]:
         """Nimmt eine Runde auf, bestimmt den Nullpunkt und speichert track_map.json.
 
-        Das Auto muss dabei langsam fahren. Wirft TrackError, wenn die Runde nicht innerhalb von
-        LAP_TIMEOUT_SECONDS geschlossen ist.
+        Das Auto muss dabei langsam fahren. Liefert pro Kamerabild einen Snapshot. Hört der Aufrufer
+        vorher auf zu iterieren (Zeitlimit, Stopp), wird nichts gespeichert. Sobald die Runde
+        geschlossen ist, endet der Generator, und die Strecke ist gespeichert.
         """
         if self.detected_track is None:
             raise TrackError("Erst detect_track() aufrufen.")
         tag_list, lane, start_point_px = self.detected_track
-        polygon = track_map.record_lap(self.generate_positions(LAP_TIMEOUT_SECONDS))
-        if polygon is None:
-            raise TrackError(f"Runde nicht innerhalb von {LAP_TIMEOUT_SECONDS:.0f} s geschlossen.")
+        polygon_points: list[tuple[int, int]] = []
+        for snapshot in self.generate_measurements():
+            lap_closed = snapshot.position_px is not None and track_map.add_lap_point(
+                polygon_points, snapshot.position_px
+            )
+            yield snapshot
+            if lap_closed:
+                break
+        polygon = np.array(polygon_points, dtype=np.int32)
         self.track = {
             "tag_list": tag_list,
             "lane": lane,
@@ -105,12 +116,6 @@ class Perception:
         }
         track_map.save_track_map(self.track)
         self.detected_track = None
-
-    def generate_positions(self, duration_seconds: float) -> Iterator[tuple[int, int] | None]:
-        """Liefert duration_seconds lang pro Kamerabild die Position des Autos in px oder None."""
-        end_time = time.perf_counter() + duration_seconds
-        while time.perf_counter() < end_time:
-            yield car_tracker.find_car(self.tracker, camera.read_frame(self.camera))
 
     def get_track_layout(self) -> tuple[list[str], str]:
         """Gibt (tag_list, Spur) der eingerichteten Strecke zurück."""
@@ -123,30 +128,43 @@ class Perception:
             )
         return self.track["tag_list"], self.track["lane"]
 
-    def generate_measurements(self) -> Iterator[tuple[float | None, float | None, str]]:
-        """Liefert pro Kamerabild (Position in mm ab Start, Geschwindigkeit in mm/s, Status)."""
-        tag_list, lane = self.get_track_layout()
-        lane_length_mm = track_parts.calculate_lane_length(tag_list, lane)
+    def get_lane_polygon(self) -> np.ndarray | None:
+        """Polygon der eingerichteten Spur in px. None ohne Strecke oder bei anderer Spur als in config.py."""
+        track = self.track  # einmal lesen: record_lap() kann self.track währenddessen ersetzen
+        if track is None or track["lane"] != config.LANE:
+            return None
+        return track["polygon"]
+
+    def generate_measurements(self) -> Iterator[Snapshot]:
+        """Liefert pro Kamerabild einen Snapshot mit Bild, Position und Geschwindigkeit.
+
+        Die Strecke wird beim Start gelesen. Ohne passende Strecke sind position_mm und
+        speed_mm_per_s immer None. Endlos, der Aufrufer hört einfach auf zu iterieren.
+        """
+        polygon = self.get_lane_polygon()
+        if polygon is not None:
+            tag_list, lane = self.get_track_layout()
+            lane_length_mm = track_parts.calculate_lane_length(tag_list, lane)
+            start_progress = self.track["start_progress"]
         position_samples: deque[tuple[float, float]] = deque()  # (Zeit in s, Position in mm)
         while True:
             frame = camera.read_frame(self.camera)
             now = time.perf_counter()
             position_px = car_tracker.find_car(self.tracker, frame)
             position_mm = None
-            if position_px is not None:
+            speed_mm_per_s = None
+            if position_px is not None and polygon is not None:
                 position_mm = track_map.calculate_position_mm(
-                    position_px, self.track["polygon"], self.track["start_progress"], lane_length_mm
+                    position_px, polygon, start_progress, lane_length_mm
                 )
                 position_samples.append((now, position_mm))
             # Nicht erkannte Frames fügen nichts hinzu. Alte Werte fallen nach SPEED_WINDOW_SECONDS
             # raus, bei einem längeren Aussetzer gibt es deshalb keine Geschwindigkeit.
             while position_samples and now - position_samples[0][0] > SPEED_WINDOW_SECONDS:
                 position_samples.popleft()
-
-            if position_mm is None:
-                yield None, None, "nicht erkannt"
-            else:
-                yield position_mm, calculate_speed(position_samples, lane_length_mm), "erkannt"
+            if position_mm is not None:
+                speed_mm_per_s = calculate_speed(position_samples, lane_length_mm)
+            yield Snapshot(frame, now, position_px, position_mm, speed_mm_per_s)
 
     def close(self) -> None:
         self.camera.release()
@@ -169,17 +187,17 @@ def main() -> None:
     try:
         if args.einrichten:
             perception.detect_track(config.LANE)
-            print(
-                "[strecke] Auto jetzt langsam eine Runde fahren lassen "
-                f"(höchstens {LAP_TIMEOUT_SECONDS:.0f} s)"
-            )
-            perception.record_lap()
-        for position_mm, speed_mm_per_s, status in perception.generate_measurements():
-            if status == "erkannt":
-                speed_text = f"{speed_mm_per_s / 1000:.2f} m/s" if speed_mm_per_s is not None else "-"
-                line = f"Position {position_mm:6.0f} mm   Geschwindigkeit {speed_text}"
+            print("[strecke] Auto jetzt langsam eine Runde fahren lassen, Strg+C bricht ab")
+            for _ in perception.record_lap():
+                pass
+        perception.get_track_layout()  # Fehler, wenn die Strecke nicht zur Spur in config.py passt
+        for snapshot in perception.generate_measurements():
+            if snapshot.position_px is None:
+                line = "nicht erkannt"
             else:
-                line = status
+                speed = snapshot.speed_mm_per_s
+                speed_text = f"{speed / 1000:.2f} m/s" if speed is not None else "-"
+                line = f"Position {snapshot.position_mm:6.0f} mm   Geschwindigkeit {speed_text}"
             print(f"\r{line:<50}", end="", flush=True)
     except TrackError as error:
         print(f"[FEHLER] {error}")

@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 
@@ -29,21 +28,16 @@ CLOSE_DISTANCE = 30  # px: so nah am Startpunkt gilt die Runde als geschlossen
 MIN_POINTS = 100  # Mindestanzahl Punkte (≈ 500 px Weg), damit die Runde nicht sofort schließt
 
 
-def record_lap(positions: Iterable[tuple[int, int] | None]) -> np.ndarray | None:
-    """Sammelt Positionen in Fahrtrichtung, bis das Auto wieder am ersten Punkt ist.
+def add_lap_point(polygon_points: list[tuple[int, int]], position: tuple[int, int]) -> bool:
+    """Hängt eine Position der Aufnahmerunde ans Polygon an. True, sobald die Runde geschlossen ist.
 
-    Gibt das Polygon als Array (N, 2) zurück, Zeile i = i-ter Punkt in Fahrtrichtung, Spalten
-    x, y in Pixeln. None, wenn die Positionen enden, bevor die Runde geschlossen ist.
+    Die Positionen kommen in Fahrtrichtung, polygon_points ist also direkt das Polygon: Eintrag i =
+    i-ter Punkt in Fahrtrichtung, x und y in Pixeln. Geschlossen ist die Runde, wenn das Auto
+    wieder am ersten Punkt ist.
     """
-    polygon: list[tuple[int, int]] = []
-    for position in positions:
-        if position is None:
-            continue
-        if not polygon or math.dist(position, polygon[-1]) >= MIN_POINT_DISTANCE:
-            polygon.append(position)
-        if len(polygon) >= MIN_POINTS and math.dist(position, polygon[0]) < CLOSE_DISTANCE:
-            return np.array(polygon, dtype=np.int32)
-    return None
+    if not polygon_points or math.dist(position, polygon_points[-1]) >= MIN_POINT_DISTANCE:
+        polygon_points.append(position)
+    return len(polygon_points) >= MIN_POINTS and math.dist(position, polygon_points[0]) < CLOSE_DISTANCE
 
 
 def calculate_progress(

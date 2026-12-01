@@ -38,7 +38,8 @@ def main() -> None:
     previous_position_mm = None
 
     try:
-        for position_mm, speed_mm_per_s, _ in perception.generate_measurements():
+        for snapshot in perception.generate_measurements():
+            position_mm, speed_mm_per_s = snapshot.position_mm, snapshot.speed_mm_per_s
             # Ohne Position oder Geschwindigkeit kein State, dann Gas weg wie in control.drive()
             if position_mm is None or speed_mm_per_s is None:
                 set_throttle(0)

@@ -56,7 +56,8 @@ def main() -> None:
     set_throttle(throttle)
     print(f"Throttle {throttle}, erste Runde zählt erst ab der Startlinie")
     try:
-        for position_mm, speed_mm_per_s, _ in perception.generate_measurements():
+        for snapshot in perception.generate_measurements():
+            position_mm, speed_mm_per_s = snapshot.position_mm, snapshot.speed_mm_per_s
             now = time.perf_counter()
             # None wird zu einer leeren Zelle
             log_writer.writerow([

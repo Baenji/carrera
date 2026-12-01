@@ -91,13 +91,18 @@ sudo usermod -aG dialout $USER
 ## Starten
 
 Die Module importieren sich gegenseitig (`import config`, `from perception import ...`). Das klappt
-nur, wenn man im Ordner `src/` des Repos steht. Kamera und Arduino müssen angeschlossen sein:
+nur, wenn man im Ordner `src/` des Repos steht. Die Kamera muss angeschlossen sein. Ohne Arduino
+startet alles trotzdem, dann gibt es nur das Live-Bild und kein Fahren:
 
 ```bash
 cd <Pfad zum Repo>/src
 pwd                  # muss auf .../carrera/src enden
-python main.py       # Menü: Strecke einrichten, zum Start fahren, fahren, beenden
+python main.py       # Terminal-Menü, bis es die GUI gibt
 ```
+
+Befehle im Menü, jeweils mit Enter: `e` Strecke einrichten (das Auto fährt selbst eine langsame Runde),
+`s` zum Start fahren, `f` fahren, `x` Stopp, `t` Telemetrie ausgeben, `q` beenden. Die Steuerung läuft
+im Hintergrund weiter, während das Menü auf die Eingabe wartet. `Ctrl+C` beendet und setzt das Gas auf 0.
 
 Training und Auswertung der Modelle sind in `sim/readme.md` beschrieben.
 
@@ -106,6 +111,9 @@ Training und Auswertung der Modelle sind in `sim/readme.md` beschrieben.
 Einmal pro Aufbau. Erneut nötig, wenn die Kamera bewegt, die Strecke umgebaut oder in `config.py`
 die Spur oder die Auflösung geändert wurde.
 
+Mit Arduino geht das im Menü von `main.py` (Befehl `e`), das Auto fährt die Runde dann selbst.
+Ohne Arduino, mit dem Handregler:
+
 ```bash
 python -m perception.perception --einrichten
 ```
@@ -113,8 +121,8 @@ python -m perception.perception --einrichten
 1. Das Auto steht auf der Spur aus `config.py` und verdeckt kein Tag, keine Hände im Bild. Die Tags
    werden erkannt, ausgegeben werden `tag_list` und Spurlänge (aktuelle Strecke, Spur rechts: etwa 4269 mm).
 2. Bei "Auto jetzt langsam eine Runde fahren lassen" mit dem Handregler eine langsame, gleichmäßige
-   Runde fahren, höchstens 60 s. Ist das Auto wieder an der Stelle, an der es zuerst erkannt wurde,
-   schließt sich die Runde von selbst.
+   Runde fahren. Ist das Auto wieder an der Stelle, an der es zuerst erkannt wurde, schließt sich die
+   Runde von selbst. `Ctrl+C` bricht ab, dann wird nichts gespeichert.
 3. Die Strecke wird in `perception/track_map.json` gespeichert. Die Datei hängt vom Kameraaufbau ab
    und ist deshalb nicht im Git.
 4. Danach zeigt das Skript laufend Position und Geschwindigkeit. Mit `Ctrl+C` beenden.
@@ -151,4 +159,6 @@ Auflösung die Strecke neu einrichten.
 | `uvc-util nicht gefunden` | uvc-util bauen (siehe macOS), sonst bleibt die Kamera auf Automatik. |
 | `kein Anschluss gefunden ... Fehlt dort ein Tag?` | Ein Tag ist verdeckt oder zu klein im Bild. Auto und Hände weg, mehr Licht. Erscheint auch `px pro Tag-Zelle`, reicht die Auflösung nicht. |
 | `Runde nicht innerhalb von 60 s geschlossen.` | Das Auto wurde unterwegs nicht erkannt oder war zu langsam. Einrichten neu starten. |
+| `Ohne Arduino gestartet` / `Kein Arduino verbunden` | Arduino nicht gefunden oder Port belegt (z. B. Serial Monitor offen). Anschließen und neu starten, ohne ihn gibt es nur das Live-Bild. |
+| `Steuerung abgestürzt` | Unerwarteter Fehler im Hintergrund, die Details stehen im Terminal. Neu starten. |
 | Kamera lässt sich nicht öffnen | Es darf nur ein Programm die Kamera benutzen. Andere Tracking-Skripte und Kamera-Apps schließen. |

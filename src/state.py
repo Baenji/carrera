@@ -12,7 +12,7 @@ Jedes Teil zählt einzeln, auch zwei Kurven direkt hintereinander. Die Position 
 Anfang des Startteils, wie in der Wahrnehmung (perception) und der tag_list.
 
 Simulation:  calculate_state(tag_list, lane, position_mm, speed_mm_per_s)
-Echtbetrieb: for state, status in generate_states(perception): ...
+Echtbetrieb: for snapshot in generate_states(perception): ...   (State steht in snapshot.state)
 
 Test ohne Steuerung (Auto mit dem Handregler fahren, Strecke vorher mit perception einrichten),
 aus dem Ordner src/ starten:
@@ -27,6 +27,7 @@ from typing import Iterator
 import numpy as np
 
 import track_parts
+from snapshot import Snapshot
 
 # Normierung: muss zu d_max und v_max in sim/environment.py passen, sonst sieht das Modell an der
 # echten Bahn andere Zahlen als im Training. Ändert sich ein Wert, muss das Modell neu trainiert
@@ -90,21 +91,21 @@ def calculate_state(
     return np.clip(state, 0.0, 1.0)
 
 
-def generate_states(perception) -> Iterator[tuple[np.ndarray | None, str]]:
-    """Echtbetrieb: liefert pro Kamerabild (State, Status).
+def generate_states(perception) -> Iterator[Snapshot]:
+    """Echtbetrieb: liefert pro Kamerabild den Snapshot der Wahrnehmung mit angehängtem State.
 
     perception: ein perception.Perception mit eingerichteter Strecke.
-    Der Status kommt unverändert aus der Wahrnehmung ("erkannt" oder "nicht erkannt"). Der State ist
-    None, wenn Position oder Geschwindigkeit fehlen. Das passiert auch im ersten Bild nach einem
-    Aussetzer: Das Auto ist wieder erkannt, eine Geschwindigkeit gibt es aber erst ab zwei Bildern.
-    Bei None nimmt die Steuerung Gas weg.
+    snapshot.state bleibt None, wenn Position oder Geschwindigkeit fehlen. Das passiert auch im
+    ersten Bild nach einem Aussetzer: Das Auto ist wieder erkannt, eine Geschwindigkeit gibt es aber
+    erst ab zwei Bildern. Bei None nimmt die Steuerung Gas weg.
     """
     tag_list, lane = perception.get_track_layout()
-    for position_mm, speed_mm_per_s, status in perception.generate_measurements():
-        if position_mm is None or speed_mm_per_s is None:
-            yield None, status
-        else:
-            yield calculate_state(tag_list, lane, position_mm, speed_mm_per_s), status
+    for snapshot in perception.generate_measurements():
+        if snapshot.position_mm is not None and snapshot.speed_mm_per_s is not None:
+            snapshot.state = calculate_state(
+                tag_list, lane, snapshot.position_mm, snapshot.speed_mm_per_s
+            )
+        yield snapshot
 
 
 def main() -> None:
@@ -114,9 +115,10 @@ def main() -> None:
 
     perception = Perception()
     try:
-        for state, status in generate_states(perception):
+        for snapshot in generate_states(perception):
+            state = snapshot.state
             if state is None:
-                line = status
+                line = "nicht erkannt" if snapshot.position_px is None else "kein State"
             else:
                 line = (
                     f"Kurvenrest {state[0]:.2f}   nächste Kurve {state[1]:.2f}   "
