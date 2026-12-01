@@ -58,7 +58,7 @@ class CarreraEnv(gym.Env):
         self.dt = 0.05 # TODO: Wert berichtigen
         self.v_max = 3200 # Maximal Geschwindigkeit die das Auto erreichen kann #TODO: Wert berichtigen
         self.d_max = 1260 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann # TODO: Wert berichtigen
-        self.v_crash = 2200 #TODO: Berichtigen ->Kurvenaustrittsgeschwindigkeit muss gemessen werden
+        self.v_crash = 2000 #TODO: Berichtigen ->Kurvenaustrittsgeschwindigkeit muss gemessen werden
         # In der Liste stehen die Konstanten K und T für jeden throttle in der Form (K,T)
         # Ein Eintrag pro Throttlewert 0..100 -> 101 Einträge
         # Schätzung: unter 10 % Totzone (Auto bewegt sich nicht), darüber linear bis v_max; T ca. 0.4 s
