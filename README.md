@@ -97,10 +97,16 @@ startet alles trotzdem, dann gibt es nur das Live-Bild und kein Fahren:
 ```bash
 cd <Pfad zum Repo>/src
 pwd                  # muss auf .../carrera/src enden
-python main.py       # Terminal-Menü, bis es die GUI gibt
+python gui.py
 ```
 
-Befehle im Menü, jeweils mit Enter: `e` Strecke einrichten (das Auto fährt selbst eine langsame Runde),
+In der GUI startet und stoppt ▶/■ das Fahren (■ bricht auch Einrichten und Zum Start ab), `Rescan`
+richtet die Strecke ein (das Auto fährt selbst eine langsame Runde) und `Back to start` fährt langsam
+bis kurz vor den Start. Unten links stehen die Messwerte, unten in der Statusleiste Meldungen der
+Steuerung. Der Knopf am rechten Bildrand klappt eine Seitenleiste auf, dort lassen sich Spur und
+Auto-Punkt ausblenden. Fenster schließen oder `Ctrl+C` im Terminal beendet und setzt das Gas auf 0.
+
+Ohne GUI gibt es dasselbe als Terminal-Menü: `python main.py`. Befehle im Menü, jeweils mit Enter: `e` Strecke einrichten (das Auto fährt selbst eine langsame Runde),
 `s` zum Start fahren, `f` fahren, `x` Stopp, `t` Telemetrie ausgeben, `q` beenden. Die Steuerung läuft
 im Hintergrund weiter, während das Menü auf die Eingabe wartet. `Ctrl+C` beendet und setzt das Gas auf 0.
 
@@ -111,7 +117,8 @@ Training und Auswertung der Modelle sind in `sim/readme.md` beschrieben.
 Einmal pro Aufbau. Erneut nötig, wenn die Kamera bewegt, die Strecke umgebaut oder in `config.py`
 die Spur oder die Auflösung geändert wurde.
 
-Mit Arduino geht das im Menü von `main.py` (Befehl `e`), das Auto fährt die Runde dann selbst.
+Mit Arduino geht das in der GUI mit `Rescan` (oder im Menü von `main.py`, Befehl `e`), das Auto fährt
+die Runde dann selbst.
 Ohne Arduino, mit dem Handregler:
 
 ```bash

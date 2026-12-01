@@ -1,4 +1,4 @@
-"""Terminal-Frontend, bis es gui.py gibt: bedient den Controller genau wie später die GUI.
+"""Terminal-Frontend ohne GUI: bedient den Controller genau wie gui.py.
 
 Aus dem Ordner src/ starten:
   python main.py

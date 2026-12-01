@@ -24,7 +24,10 @@ torch==2.14.1
 tensorboard==2.21.0
 matplotlib==3.11.2
 
-# GUI
+# GUI (src/gui.py). PySide6-Essentials sind die Qt-Grundmodule ohne die großen Zusatzmodule.
+PySide6-Essentials==6.12.1
+pyqtgraph==0.14.0
+# Alte Test-GUI in sim/einfache Arduinosteuerung/
 dearpygui==2.3.1
 
 # Kamera unter macOS: Frames über PyAV, weil OpenCV dort höchstens 30 fps liefert
