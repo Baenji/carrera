@@ -2,12 +2,17 @@ import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
 import math
+from collections import deque
 
 import json
 from pathlib import Path
 
 PARAM_DATEI = Path(__file__).parent / "generate_parameters" / "parameters_2026-11-27_14-31.json"
 TOTZONE = 19   # darunter fährt das Auto nicht
+
+# So lange dauert es an der echten Bahn, bis eine Änderung beim Modell ankommt
+# (Throttle -> Auto -> Kamerabild -> State)
+LATENZ_S = 0.11
 
 def throttle_consts_laden():
     gemessen = {int(k): tuple(v) for k, v in json.load(open(PARAM_DATEI)).items()}
@@ -55,7 +60,9 @@ class CarreraEnv(gym.Env):
         self.action_space = spaces.Box(low=-1, high=1, shape=(1,), dtype=np.float32)
 
         # Physik Konstanten 
-        self.dt = 0.05 # TODO: Wert berichtigen
+        self.dt = 1 / 60  # Weil 60 fps liegt zwischen zwei Bildern 1/60 einer Sekunde
+        self.max_steps = round(20/self.dt) # Dadurch wird festgelegt, das eine Episode immer 20sek lang ist -> mit 2 m/s ca 10 Runden 
+        self.latenz_schritte = round(LATENZ_S / self.dt) # Entspricht rund 7 Schritten bei 1/60 als dt
         self.v_max = 3200 # Maximal Geschwindigkeit die das Auto erreichen kann #TODO: Wert berichtigen
         self.d_max = 1260 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann # TODO: Wert berichtigen
         self.v_crash = 2000 #TODO: Berichtigen ->Kurvenaustrittsgeschwindigkeit muss gemessen werden
@@ -85,7 +92,9 @@ class CarreraEnv(gym.Env):
         self._speed = self.np_random.uniform(0.0, self.v_crash)
         self._update_distances()
         self.step_count = 0
-        return self._get_obs(), {}
+        self._obs_puffer = deque([self._get_obs()] * (self.latenz_schritte + 1),
+                         maxlen=self.latenz_schritte + 1)
+        return self._obs_puffer[0], {}
 
     def _update_distances(self):
         idx = int(np.searchsorted(self.seg_start, self._pos, side="right") - 1) # Aus der Position wird das Segment herausgefunden
@@ -136,17 +145,17 @@ class CarreraEnv(gym.Env):
                 terminated = True
 
         # Truncated prüfen
-        # 400 Schritte * 0.05 s = 20 s Episode, das sind bei ca. 2 m/s etwa 10 Runden (Strecke ca. 4.25 m)
-        if self.step_count >= 400:
+        if self.step_count >= self.max_steps:
             truncated = True
 
         # Reward: normierte Geschwindigkeit -> pro Schritt zwischen 0 und 1
-        reward = self._speed / self.v_max
+        reward = self._speed / self.v_max * self.dt * 20 # Reward robust gegen änderungen von dt -> sonst bei kürzerem dt würde die crashstrafe nicht mehr so stark ins Gewicht fallen 
 
         if terminated:
             reward += -10 # entspricht ca. 50-100 Schritten Fahrt; zusätzlich entgehen die restlichen Rewards der Episode
-        
-        return self._get_obs(), reward, terminated, truncated, {}
+
+        self._obs_puffer.append(self._get_obs())   # neuester rein, ältester fällt wegen maxlen raus
+        return self._obs_puffer[0], reward, terminated, truncated, {}
 
 
 
