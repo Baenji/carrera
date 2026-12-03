@@ -19,7 +19,8 @@ flowchart TD
     A --> S["<b>Statuswerte</b><br/>unten links im Bild"]
     A --> B["<b>Knöpfe</b><br/>freigeben oder sperren"]
     A --> L["<b>Statusleiste</b><br/>Meldung, Befehl, Arduino"]
-    SP["<b>Seitenleiste</b><br/>Ebenen ein- und ausschalten"] -.-> K
+    SP["<b>Seitenleiste</b><br/>Ebenen ein- und ausschalten,<br/>Modell wählen"] -.-> K
+    SP -.->|"Modell laden"| C
     B -->|"Klick"| C[("Controller<br/>führt den Befehl aus")]
     E["<b>Beenden</b><br/>Fenster zu oder Strg+C"] -->|"Gas auf 0"| C
 
@@ -39,6 +40,8 @@ Die GUI wartet nie auf ein neues Bild. Sie nimmt, was gerade da ist, und kommt b
 
 Für das Auge reichen 30 Bilder pro Sekunde. Die Kamera liefert bis zu 60, die GUI zeigt also etwa jedes zweite. Gemessen und gefahren wird trotzdem mit jedem Bild, das passiert unabhängig von der GUI.
 
+Mit 60 Abfragen pro Sekunde würde die GUI jedes Bild zeigen, aber auch doppelt so viel rechnen, und das kann die Steuerung bremsen, obwohl sie in einem eigenen Thread läuft. Der Thread entkoppelt nur das Warten: Wartet die Steuerung auf ein Kamerabild oder den Arduino, kann die GUI in der Zeit zeichnen und umgekehrt. Gleichzeitig rechnen können die beiden nicht, denn in einem Python-Prozess führt immer nur ein Thread Python-Code aus, und die Threads wechseln sich ab (Global Interpreter Lock). Wirklich parallel liefen GUI und Steuerung erst in zwei getrennten Prozessen. Dann müsste aber jedes Kamerabild von einem Prozess in den anderen kopiert werden, und das ist für ein flüssigeres Bild unnötig kompliziert. Deshalb bleibt es bei 30 Abfragen pro Sekunde. Ob die GUI die Steuerung bremst, zeigen die fps in den Statuswerten: Sie zählen die Bilder der Steuerung und sollten bei 60 bleiben.
+
 Kamerabild und Spur werden nur neu gezeichnet, wenn sich etwas geändert hat. Ob ein Snapshot neu ist, erkennt die GUI daran, dass es ein anderes Objekt ist als beim letzten Takt. Werte vergleichen muss sie dafür nicht, denn ein fertiger Snapshot wird nie mehr verändert. Die Spur ändert sich nur nach dem Einrichten und wird deshalb fast nie neu gezeichnet.
 
 ### Kamerabild und Ebenen
@@ -49,6 +52,7 @@ Das Kamerabild und alles darüber liegt in einer gemeinsamen Ansicht von pyqtgra
 | --- | --- | --- |
 | Kamerabild | Bild | das aktuelle Kamerabild |
 | Tracking-Polygon | Linie, orange | die beim Einrichten aufgenommene Spur, zum ersten Punkt geschlossen |
+| Heatmap Throttle, Heatmap Geschwindigkeit, Heatmap Geschwindigkeit korrigiert | Linie, jeder Abschnitt in eigener Farbe, mit Legende, immer höchstens eine an | mittlerer Throttle des Modells beziehungsweise mittlere Geschwindigkeit über die aktuelle Fahrt, siehe [Heatmaps](GUI_Heatmap.md) |
 | Auto-Punkt | Punkt, orange mit weißem Rand | die erkannte Position des blauen Punkts, verschwindet bei „nicht erkannt“ |
 
 Was später hinzugefügt wird, liegt oben. Der Auto-Punkt verdeckt deshalb die Spur und nicht umgekehrt.
@@ -66,7 +70,7 @@ Zusammen braucht das Anzeigen eines Bildes so nur noch einen Bruchteil der Zeit,
 
 Der Helligkeitsbereich ist für Messdaten gedacht, etwa ein Wärmebild mit Werten von 20 bis 40 °C, das auf Farben verteilt werden soll. Gibt man ihn an, rechnet pyqtgraph jedes Pixel in Python um, auch wenn der Bereich wie hier schon 0 bis 255 ist und sich nichts ändert. Ohne Angabe nimmt es die Werte, wie sie sind.
 
-Auf die Rechenzeit kommt es auch deshalb an, weil GUI und Steuerung im selben Python-Prozess laufen. Solange die GUI Python-Code ausführt, kann sie die Steuerung bremsen.
+Auf die Rechenzeit kommt es auch deshalb an, weil die GUI sonst die Steuerung bremsen kann (siehe Aktualisierung).
 
 ### Statuswerte
 
@@ -81,6 +85,10 @@ Unten links liegen die Messwerte als halbdurchsichtiger Kasten über dem Bild, w
 | pos (mm) | Weg ab dem Anfang des Startteils |
 | fps | wie viele Bilder die Steuerung pro Sekunde verarbeitet, nicht wie viele die GUI anzeigt |
 | throttle | was zuletzt an den Arduino ging, 0 bis 100 |
+| lap (s) | Zeit der letzten vollständigen Runde beim Fahren |
+| best (s) | beste Runde seit dem Start der GUI, dem letzten Modellwechsel oder dem letzten Einrichten der Strecke |
+
+Die Rundenzeiten misst der Controller, nicht die GUI. Er sieht jedes Kamerabild und misst deshalb auf etwa 17 ms genau, die GUI sähe nur jedes zweite. Die angefangene erste Runde einer Fahrt zählt nicht, ebenso eine Runde, in der das Auto zwischendurch nicht erkannt war. Nach einem Abflug wird es vielleicht woanders wieder eingesetzt, und dann stimmt die Zeit nicht.
 
 Fehlt ein Wert, steht dort „-“, zum Beispiel die Geschwindigkeit, solange das Auto nicht erkannt ist, oder die Position in mm ohne eingerichtete Strecke. Eine 0 würde dagegen behaupten, das Auto stehe.
 
@@ -119,6 +127,10 @@ Der schmale Knopf mit `<` am rechten Bildrand klappt die Seitenleiste auf, `>` k
 
 In der Seitenleiste lässt sich jede Ebene über dem Kamerabild einzeln ausschalten, zum Beispiel die Spur, wenn man sehen will, ob der blaue Punkt selbst sauber erkannt wird. Ein Schalter blendet die Ebene nur aus. Sie wird im Hintergrund weiter aktualisiert und ist beim Einschalten sofort wieder aktuell.
 
+Darunter wählt man unter „Modell“, welches trainierte Modell fährt. Die Liste zeigt alle Dateien aus `src/model/`, die neueste zuerst, und wird beim Start der GUI gelesen. Beim Start geladen ist das Modell, das in `control.py` steht. Wechseln geht nur, solange kein Befehl läuft, sonst würde das Auto mitten in der Runde anders fahren. Das Laden dauert nur wenige Millisekunden und passiert direkt im Controller.
+
+Ein Modell, das einen anderen State erwartet, als die Steuerung berechnet, wird nicht übernommen. Es würde sonst erst beim Fahren abstürzen. Dann bleibt das alte Modell geladen, und die Statusleiste nennt den Grund. Die Auswahl zeigt immer das Modell, das wirklich geladen ist.
+
 ### Beenden
 
 Das Fenster zu schließen oder im Terminal `Strg+C` zu drücken beendet die GUI auf dieselbe Weise: Der Controller wird geschlossen, setzt das Gas auf 0 und gibt Kamera und Arduino frei.
@@ -139,5 +151,5 @@ Python bearbeitet ein Signal erst, wenn es wieder eigenen Code ausführt. Das pa
 
 ## Grenzen und offene Punkte
 
-- Aus der Skizze fehlen noch die Schalter für Streckenteile und Heatmap sowie der Abschnitt „Simulation“. Für die Streckenteile bräuchte die GUI vom Controller, wo jedes Teil auf der Spur beginnt. Das liefert die Telemetrie bisher nicht.
+- Aus der Skizze fehlen noch der Schalter für Streckenteile und der Abschnitt „Simulation“. Für die Streckenteile bräuchte die GUI vom Controller, wo jedes Teil auf der Spur beginnt. Das liefert die Telemetrie bisher nicht.
 - Beim Start öffnet der Controller Kamera und Arduino und lädt das Modell, bevor das Fenster erscheint. Das dauert ein paar Sekunden, in denen man nichts sieht. Lässt sich die Kamera nicht öffnen, erscheint das Fenster gar nicht, und der Fehler steht nur im Terminal.

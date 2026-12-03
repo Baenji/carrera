@@ -4,6 +4,7 @@ Das Frontend kennt nur den Controller:
   controller = Controller()
   controller.start_driving(), stop(), start_track_setup(), start_drive_to_start()
   controller.get_telemetry()   etwa 30-mal pro Sekunde, aus dem GUI-Thread
+  controller.load_model(datei) anderes Modell aus find_model_files(), nur wenn kein Befehl läuft
   controller.close()           beim Beenden
 
 Ein Worker-Thread liest als Einziger die Kamera und setzt das Gas. Befehle kommen über eine Queue.
@@ -40,17 +41,27 @@ from perception.track_detector import TrackError
 from snapshot import Snapshot
 from state import generate_states
 
-# Trainiertes Modell aus sim/train.py. Pfad relativ zu dieser Datei, damit es egal ist, von wo
+# Trainierte Modelle aus sim/train.py. Pfad relativ zu dieser Datei, damit es egal ist, von wo
 # aus gestartet wird.
-MODEL_FILE = Path(__file__).parent / "model" / "ppo_2026-12-01_16-13.zip"
+MODEL_FOLDER = Path(__file__).parent / "model"
+MODEL_FILE = MODEL_FOLDER / "ppo_2026-12-01_16-13.zip"  # wird beim Start geladen
+STATE_SHAPE = (3,)  # Form des States aus state.calculate_state, das Modell muss genau den erwarten
 SETUP_THROTTLE = 30  # 0-100, beim Einrichten: langsam, aber schnell genug zum Anfahren. An der Bahn ausprobieren.
 DRIVE_TO_START_THROTTLE = 25  # 0-100, beim Fahren zum Start
 # So weit vor dem Start geht das Gas weg: Das Auto rollt noch aus, und das Kamerabild ist schon
 # etwas alt. An der Bahn ausprobieren.
 START_STOP_DISTANCE_MM = 50
 LAP_TIMEOUT_SECONDS = 60.0  # so lange darf die langsame Runde beim Einrichten dauern
+# Kürzer schafft das Auto keine Runde (Vorprojekt: etwa 1,5 s). Schützt davor, dass eine Position,
+# die genau an der Startlinie hin und her zittert, als Runde zählt.
+MIN_LAP_SECONDS = 0.5
 FPS_WINDOW_SECONDS = 1.0  # fps = verarbeitete Bilder in diesem Zeitfenster, pro Sekunde
 COMMANDS_NEEDING_ARDUINO = ("drive", "set_up_track", "drive_to_start")
+
+
+def find_model_files() -> list[Path]:
+    """Alle Modelle im Ordner model/, neueste zuerst (das Datum steht im Dateinamen)."""
+    return sorted(MODEL_FOLDER.glob("*.zip"), reverse=True)
 
 
 def convert_action_to_throttle(action: float) -> int:
@@ -69,6 +80,9 @@ class Telemetry:
     arduino_connected: bool  # ohne Arduino gehen nur watch und das Live-Bild
     worker_running: bool  # False nach einem unerwarteten Fehler, dann hilft nur ein Neustart
     message: str  # letzte Meldung, z. B. ein Fehler beim Einrichten, sonst ""
+    model_name: str  # Dateiname des geladenen Modells
+    last_lap_seconds: float | None  # letzte vollständige Runde beim Fahren, None vor der ersten
+    best_lap_seconds: float | None  # beste Runde seit dem Start, Modellwechsel oder Einrichten
 
 
 class Controller:
@@ -86,12 +100,18 @@ class Controller:
         self.perception = Perception()
         # Auf der CPU, weil das Netz winzig ist: Eine Vorhersage dauert unter 0,1 ms.
         self.model = PPO.load(MODEL_FILE, device="cpu")
+        self.model_file = MODEL_FILE
         self.commands: queue.Queue[str | None] = queue.Queue()
         self.running_command = "watch"
         self.throttle = 0
         self.latest_snapshot: Snapshot | None = None
         self.frame_times: deque[float] = deque()  # Zeitpunkte der Bilder im fps-Fenster
         self.fps = 0
+        # Rundenzeiten, nur beim Fahren gemessen (siehe update_lap_times)
+        self.lap_start_seconds: float | None = None  # Zeitpunkt der letzten Überfahrt der Startlinie
+        self.previous_position_mm: float | None = None  # Position im Bild davor
+        self.last_lap_seconds: float | None = None
+        self.best_lap_seconds: float | None = None
         self.worker = threading.Thread(target=self.run_worker, daemon=True)
         self.worker.start()
 
@@ -119,7 +139,33 @@ class Controller:
             arduino_connected=self.arduino_connected,
             worker_running=self.worker.is_alive(),
             message=self.message,
+            model_name=self.model_file.name,
+            last_lap_seconds=self.last_lap_seconds,
+            best_lap_seconds=self.best_lap_seconds,
         )
+
+    def load_model(self, model_file: Path) -> None:
+        """Lädt ein anderes Modell. Läuft im GUI-Thread, die GUI erlaubt das nur, wenn kein Befehl läuft.
+
+        Das Laden dauert nur wenige Millisekunden. Passt das Modell nicht zum State aus state.py,
+        bleibt das alte, denn predict() würde sonst erst beim Fahren abstürzen.
+        """
+        try:
+            model = PPO.load(model_file, device="cpu")
+        except Exception as error:  # z. B. eine kaputte Datei
+            self.message = f"Modell {model_file.name} lässt sich nicht laden: {error}"
+            return
+        if model.observation_space.shape != STATE_SHAPE:
+            self.message = (
+                f"Modell {model_file.name} erwartet einen State der Form {model.observation_space.shape}, "
+                f"state.py liefert {STATE_SHAPE}."
+            )
+            return
+        # Eine Zuweisung: Der Worker sieht das alte oder das neue Modell, nie ein halbes
+        self.model = model
+        self.model_file = model_file
+        self.message = f"Modell {model_file.name} geladen."
+        self.reset_lap_times()  # die Zeiten des alten Modells gelten nicht mehr
 
     def close(self) -> None:
         """Beendet den Worker, setzt das Gas auf 0 und gibt Kamera und Arduino frei."""
@@ -180,6 +226,37 @@ class Controller:
         # Danach wird er nicht mehr verändert.
         self.latest_snapshot = snapshot
 
+    def reset_lap_times(self) -> None:
+        self.last_lap_seconds = None
+        self.best_lap_seconds = None
+
+    def update_lap_times(self, snapshot: Snapshot, lane_length_mm: float) -> None:
+        """Erkennt beim Fahren die Überfahrt der Startlinie und misst die Rundenzeit.
+
+        An der Startlinie springt die Position vom Ende der Runde zurück auf fast 0, wie in
+        experiments/lap_times/measure_lap_times.py. Gemessen wird bei jedem Bild, also auf etwa
+        17 ms genau. Die angefangene erste Runde zählt nicht. Eine Runde, in der das Auto nicht
+        erkannt war, zählt auch nicht: Nach einem Abflug wird es vielleicht woanders wieder
+        eingesetzt, und dann stimmt die Zeit nicht.
+        """
+        if snapshot.state is None:  # Auto nicht erkannt oder noch keine Geschwindigkeit
+            self.lap_start_seconds = None
+            self.previous_position_mm = None
+            return
+        crossed_start = (
+            self.previous_position_mm is not None
+            and self.previous_position_mm - snapshot.position_mm > lane_length_mm / 2
+        )
+        if crossed_start:
+            if self.lap_start_seconds is None:
+                self.lap_start_seconds = snapshot.time_seconds  # erste Überfahrt: ab hier wird gemessen
+            elif snapshot.time_seconds - self.lap_start_seconds >= MIN_LAP_SECONDS:
+                self.last_lap_seconds = snapshot.time_seconds - self.lap_start_seconds
+                if self.best_lap_seconds is None or self.last_lap_seconds < self.best_lap_seconds:
+                    self.best_lap_seconds = self.last_lap_seconds
+                self.lap_start_seconds = snapshot.time_seconds
+        self.previous_position_mm = snapshot.position_mm
+
     def new_command_waiting(self) -> bool:
         """True, sobald ein neuer Befehl in der Queue liegt. Jeder Befehl prüft das pro Bild."""
         return not self.commands.empty()
@@ -207,6 +284,7 @@ class Controller:
             if snapshot.time_seconds > end_time:
                 raise TrackError(f"Runde nicht innerhalb von {LAP_TIMEOUT_SECONDS:.0f} s geschlossen.")
         self.message = "Strecke eingerichtet."
+        self.reset_lap_times()  # auf einer neuen Strecke gelten die alten Zeiten nicht mehr
 
     def drive_to_start(self) -> None:
         """Fährt langsam bis kurz vor den Start und hält an. Wirft TrackError ohne eingerichtete Strecke.
@@ -231,6 +309,11 @@ class Controller:
 
     def drive(self) -> None:
         """Fährt, bis ein neuer Befehl kommt: pro Snapshot Aktion vom Modell holen, als Throttle senden."""
+        tag_list, lane = self.perception.get_track_layout()
+        lane_length_mm = track_parts.calculate_lane_length(tag_list, lane)
+        # Neue Fahrt: Die Runde, in der das Auto gerade steht, zählt nicht
+        self.lap_start_seconds = None
+        self.previous_position_mm = None
         for snapshot in generate_states(self.perception):
             # Kein State, wenn das Auto nicht erkannt ist, aber auch im ersten Bild danach und
             # direkt nach dem Start: Für die Geschwindigkeit braucht es mindestens zwei Bilder.
@@ -242,6 +325,7 @@ class Controller:
                 actions, _ = self.model.predict(snapshot.state, deterministic=True)
                 snapshot.action = float(actions[0])
                 self.set_throttle(convert_action_to_throttle(snapshot.action))
+            self.update_lap_times(snapshot, lane_length_mm)
             self.publish(snapshot)
             if self.new_command_waiting():
                 return

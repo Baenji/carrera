@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="324" viewBox="0 0 640 324" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="640" height="324" rx="12" fill="#ffffff"/>
+  <text x="600" y="28" fill="#666" font-size="13" text-anchor="end">Fahrtrichtung →</text>
+
+  <!-- normal: Geschwindigkeit aus der Perception -->
+  <text x="24" y="30" fill="#222" font-size="15">normal</text>
+  <!-- Zeitfenster endet bei A, der Wert gehört zur Mitte -->
+  <line x1="70" y1="62" x2="430" y2="62" stroke="#0072b2" stroke-width="1.5"/>
+  <line x1="70" y1="56" x2="70" y2="68" stroke="#0072b2" stroke-width="1.5"/>
+  <line x1="430" y1="56" x2="430" y2="68" stroke="#0072b2" stroke-width="1.5"/>
+  <text x="250" y="52" fill="#0072b2" font-size="13" text-anchor="middle">Zeitfenster der Perception (0,1 s), endet bei A</text>
+  <line x1="70" y1="95" x2="600" y2="95" stroke="#bbb" stroke-width="2"/>
+  <line x1="250" y1="62" x2="250" y2="112" stroke="#0072b2" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="250" y="128" fill="#0072b2" font-size="13" text-anchor="middle">hier gilt der Wert</text>
+  <g fill="#0072b2">
+    <circle cx="450" cy="95" r="5"/>
+    <circle cx="470" cy="95" r="5"/>
+    <circle cx="490" cy="95" r="5"/>
+    <circle cx="510" cy="95" r="5"/>
+    <circle cx="530" cy="95" r="5"/>
+  </g>
+  <g fill="#222">
+    <circle cx="70" cy="95" r="5"/>
+    <circle cx="190" cy="95" r="5"/>
+    <circle cx="310" cy="95" r="5"/>
+  </g>
+  <circle cx="430" cy="95" r="7" fill="#222"/>
+  <circle cx="550" cy="95" r="7" fill="#222"/>
+  <text x="430" y="83" fill="#222" text-anchor="middle">A</text>
+  <text x="550" y="83" fill="#222" text-anchor="middle">B</text>
+  <text x="490" y="128" fill="#0072b2" font-size="13" text-anchor="middle">hier eingetragen</text>
+  <line x1="256" y1="146" x2="484" y2="146" stroke="#444" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="370" y="164" fill="#444" font-size="13" text-anchor="middle">etwa 10 cm zu weit vorn</text>
+
+  <line x1="24" y1="184" x2="616" y2="184" stroke="#e5e5e5" stroke-width="1"/>
+
+  <!-- korrigiert: derselbe Wert, eingetragen in der Mitte des Fensters -->
+  <text x="24" y="210" fill="#222" font-size="15">korrigiert</text>
+  <line x1="70" y1="232" x2="430" y2="232" stroke="#0072b2" stroke-width="1.5"/>
+  <line x1="70" y1="226" x2="70" y2="238" stroke="#0072b2" stroke-width="1.5"/>
+  <line x1="430" y1="226" x2="430" y2="238" stroke="#0072b2" stroke-width="1.5"/>
+  <text x="250" y="222" fill="#0072b2" font-size="13" text-anchor="middle">dasselbe Zeitfenster, derselbe Wert</text>
+  <line x1="70" y1="265" x2="600" y2="265" stroke="#bbb" stroke-width="2"/>
+  <line x1="250" y1="232" x2="250" y2="250" stroke="#0072b2" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <g fill="#e69f00">
+    <circle cx="210" cy="265" r="5"/>
+    <circle cx="230" cy="265" r="5"/>
+    <circle cx="250" cy="265" r="5"/>
+    <circle cx="270" cy="265" r="5"/>
+    <circle cx="290" cy="265" r="5"/>
+  </g>
+  <g fill="#222">
+    <circle cx="70" cy="265" r="5"/>
+    <circle cx="190" cy="265" r="5"/>
+    <circle cx="310" cy="265" r="5"/>
+    <circle cx="430" cy="265" r="7"/>
+    <circle cx="550" cy="265" r="7"/>
+  </g>
+  <text x="430" y="253" fill="#222" text-anchor="middle">A</text>
+  <text x="550" y="253" fill="#222" text-anchor="middle">B</text>
+  <text x="250" y="292" fill="#a35f00" font-size="13" text-anchor="middle">eingetragen zwischen den beiden Snapshots vor A,</text>
+  <text x="250" y="308" fill="#a35f00" font-size="13" text-anchor="middle">dort liegt die Mitte des Fensters</text>
+</svg>

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="290" viewBox="0 0 640 290" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="640" height="290" rx="12" fill="#ffffff"/>
+
+  <!-- Achsen oben: Geschwindigkeit über der Zeit -->
+  <line x1="70" y1="150" x2="610" y2="150" stroke="#444" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <line x1="70" y1="150" x2="70" y2="30" stroke="#444" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="80" y="38" fill="#222">Geschwindigkeit</text>
+  <text x="610" y="172" fill="#222" text-anchor="end">Zeit</text>
+  <text x="360" y="40" fill="#666" font-size="13" text-anchor="middle">ändert sich fließend, ohne Stufen</text>
+
+  <!-- wahre Geschwindigkeit: das Auto beschleunigt aus einer Kurve heraus -->
+  <path d="M80,127 C130,124 150,122 170,120 C250,114 360,98 430,80 C490,66 550,62 600,60"
+        fill="none" stroke="#999" stroke-width="2.5"/>
+
+  <!-- Wert von A für die Strecke bis B -->
+  <line x1="170" y1="120" x2="430" y2="120" stroke="#0072b2" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="300" y="138" fill="#0072b2" font-size="13" text-anchor="middle">Wert von A für die ganze Strecke</text>
+  <!-- Fehler am Ende der Strecke -->
+  <line x1="445" y1="83" x2="445" y2="117" stroke="#666" stroke-width="1.2"/>
+  <line x1="440" y1="83" x2="450" y2="83" stroke="#666" stroke-width="1.2"/>
+  <line x1="440" y1="117" x2="450" y2="117" stroke="#666" stroke-width="1.2"/>
+  <text x="456" y="105" fill="#666" font-size="13">Fehler, hier übertrieben</text>
+
+  <!-- Snapshots A und B auf der Kurve -->
+  <circle cx="170" cy="120" r="5" fill="#0072b2"/>
+  <circle cx="430" cy="80" r="5" fill="#e69f00"/>
+  <text x="160" y="110" fill="#0072b2" text-anchor="end">A</text>
+  <text x="422" y="70" fill="#a35f00" text-anchor="end">B</text>
+  <line x1="170" y1="146" x2="170" y2="154" stroke="#444" stroke-width="1.5"/>
+  <line x1="430" y1="146" x2="430" y2="154" stroke="#444" stroke-width="1.5"/>
+  <text x="170" y="172" fill="#222" text-anchor="middle">Snapshot A</text>
+  <text x="430" y="172" fill="#222" text-anchor="middle">Snapshot B</text>
+  <line x1="170" y1="180" x2="170" y2="220" stroke="#444" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <line x1="430" y1="180" x2="430" y2="220" stroke="#444" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+  <!-- Spur unten: Polygonpunkte -->
+  <line x1="80" y1="230" x2="600" y2="230" stroke="#bbb" stroke-width="2"/>
+  <g fill="#ffffff" stroke="#999" stroke-width="1.5">
+    <circle cx="92" cy="230" r="6"/>
+    <circle cx="118" cy="230" r="6"/>
+    <circle cx="144" cy="230" r="6"/>
+    <circle cx="430" cy="230" r="6"/>
+    <circle cx="456" cy="230" r="6"/>
+    <circle cx="482" cy="230" r="6"/>
+    <circle cx="508" cy="230" r="6"/>
+    <circle cx="534" cy="230" r="6"/>
+    <circle cx="560" cy="230" r="6"/>
+    <circle cx="586" cy="230" r="6"/>
+  </g>
+  <g fill="#0072b2" stroke="#0072b2" stroke-width="1.5">
+    <circle cx="170" cy="230" r="6"/>
+    <circle cx="196" cy="230" r="6"/>
+    <circle cx="222" cy="230" r="6"/>
+    <circle cx="248" cy="230" r="6"/>
+    <circle cx="274" cy="230" r="6"/>
+    <circle cx="300" cy="230" r="6"/>
+    <circle cx="326" cy="230" r="6"/>
+    <circle cx="352" cy="230" r="6"/>
+    <circle cx="378" cy="230" r="6"/>
+    <circle cx="404" cy="230" r="6"/>
+  </g>
+  <text x="80" y="264" fill="#666" font-size="13">Polygonpunkte</text>
+  <text x="287" y="264" fill="#0072b2" text-anchor="middle">bekommen den Wert von A</text>
+  <text x="508" y="264" fill="#666" font-size="13" text-anchor="middle">noch offen</text>
+</svg>
