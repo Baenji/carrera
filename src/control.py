@@ -12,8 +12,8 @@ Ein Befehl läuft, bis ein neuer kommt oder er von selbst fertig ist. Ohne Befeh
 kein Gas, damit das Frontend immer ein Live-Bild hat. Stopp ist einfach der Befehl watch.
 
 Pro Kamerabild entsteht ein Snapshot (siehe snapshot.py): perception und state.py füllen ihn, der
-Controller hängt Aktion und Throttle an und legt ihn für das Frontend ab. Ablauf wie im
-Sequenzdiagramm im Wiki (Architektur, Frontend).
+Controller hängt Aktion, Throttle und Crash an und legt ihn für das Frontend ab. Ablauf wie im
+Sequenzdiagramm im Wiki (Architektur, Frontend). Der Crash wird nur angezeigt.
 
 Hardware-Test ohne Kamera (das Auto fährt stufenweise schneller), aus dem Ordner src/ starten:
   python control.py
@@ -36,6 +36,7 @@ from stable_baselines3 import PPO
 import arduino
 import config
 import track_parts
+from crash_detection import CrashDetector
 from perception.perception import Perception
 from perception.track_detector import TrackError
 from snapshot import Snapshot
@@ -105,6 +106,7 @@ class Controller:
         self.running_command = "watch"
         self.throttle = 0
         self.latest_snapshot: Snapshot | None = None
+        self.crash_detector = CrashDetector()
         self.frame_times: deque[float] = deque()  # Zeitpunkte der Bilder im fps-Fenster
         self.fps = 0
         # Rundenzeiten, nur beim Fahren gemessen (siehe update_lap_times)
@@ -197,6 +199,7 @@ class Controller:
                     self.message = "Kein Arduino verbunden, nur das Live-Bild geht."
                     continue
                 self.running_command = command
+                self.crash_detector.reset()  # jeder Befehl beginnt ohne Crash
                 try:
                     command_functions[command]()
                 except TrackError as error:  # z. B. fehlendes Tag oder keine Strecke eingerichtet
@@ -216,8 +219,9 @@ class Controller:
         self.throttle = throttle
 
     def publish(self, snapshot: Snapshot) -> None:
-        """Hängt den Throttle an, zählt fps und legt den fertigen Snapshot fürs Frontend ab."""
+        """Hängt Throttle und Crash an, zählt fps und legt den fertigen Snapshot fürs Frontend ab."""
         snapshot.throttle = self.throttle
+        self.crash_detector.check(snapshot)  # braucht den Throttle, deshalb erst hier
         self.frame_times.append(snapshot.time_seconds)
         while snapshot.time_seconds - self.frame_times[0] > FPS_WINDOW_SECONDS:
             self.frame_times.popleft()

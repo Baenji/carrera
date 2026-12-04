@@ -9,8 +9,8 @@ Einrichten, einmal pro Aufbau (Ergebnis landet in track_map.json und wird beim S
 Messen:
   generate_measurements()   Synchroner Generator: wartet auf das nächste Kamerabild, verarbeitet
                             es und liefert einen Snapshot (siehe snapshot.py) mit Bild, Position in
-                            px und mm ab Start und Geschwindigkeit in mm/s. Ohne eingerichtete
-                            Strecke gibt es nur die Position in px.
+                            px und mm ab Start, Geschwindigkeit in mm/s und Abstand zur Spur in px.
+                            Ohne eingerichtete Strecke gibt es nur die Position in px.
 
 Die Geschwindigkeit ist übernommen aus experiments/car_to_track/car_speed.py. Sie wird über die
 letzten SPEED_WINDOW_SECONDS gemittelt, weil schon wenige Pixel Jitter von Frame zu Frame große
@@ -153,10 +153,12 @@ class Perception:
             position_px = car_tracker.find_car(self.tracker, frame)
             position_mm = None
             speed_mm_per_s = None
+            distance_to_lane_px = None
             if position_px is not None and polygon is not None:
                 position_mm = track_map.calculate_position_mm(
                     position_px, polygon, start_progress, lane_length_mm
                 )
+                distance_to_lane_px = track_map.calculate_distance_to_lane_px(position_px, polygon)
                 position_samples.append((now, position_mm))
             # Nicht erkannte Frames fügen nichts hinzu. Alte Werte fallen nach SPEED_WINDOW_SECONDS
             # raus, bei einem längeren Aussetzer gibt es deshalb keine Geschwindigkeit.
@@ -164,7 +166,9 @@ class Perception:
                 position_samples.popleft()
             if position_mm is not None:
                 speed_mm_per_s = calculate_speed(position_samples, lane_length_mm)
-            yield Snapshot(frame, now, position_px, position_mm, speed_mm_per_s)
+            yield Snapshot(
+                frame, now, position_px, position_mm, speed_mm_per_s, distance_to_lane_px=distance_to_lane_px
+            )
 
     def close(self) -> None:
         self.camera.release()

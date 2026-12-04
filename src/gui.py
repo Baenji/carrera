@@ -108,7 +108,12 @@ def create_status_text(telemetry: Telemetry) -> str:
     speed_m_per_s = None if speed_mm_per_s is None else speed_mm_per_s / 1000
     position_mm = None if snapshot is None else snapshot.position_mm
     throttle = None if snapshot is None else snapshot.throttle
-    detection_lines = [f"track: {track_text}", f"car: {car_text}"]
+    crash = None if snapshot is None else snapshot.crash
+    if crash is None:
+        crash_text = color_text("none", FOUND_COLOR)
+    else:
+        crash_text = color_text(crash.reason, NOT_FOUND_COLOR)
+    detection_lines = [f"track: {track_text}", f"car: {car_text}", f"crash: {crash_text}"]
     value_lines = [
         f"v (m/s): {format_value(speed_m_per_s, 2)}",
         f"pos (px): {position_px_text}",
