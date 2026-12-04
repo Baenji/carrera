@@ -53,9 +53,10 @@ Das Kamerabild und alles darüber liegt in einer gemeinsamen Ansicht von pyqtgra
 | Kamerabild | Bild | das aktuelle Kamerabild |
 | Tracking-Polygon | Linie, orange | die beim Einrichten aufgenommene Spur, zum ersten Punkt geschlossen |
 | Heatmap Throttle, Heatmap Geschwindigkeit, Heatmap Geschwindigkeit korrigiert | Linie, jeder Abschnitt in eigener Farbe, mit Legende, immer höchstens eine an | mittlerer Throttle des Modells beziehungsweise mittlere Geschwindigkeit über die aktuelle Fahrt, siehe [Heatmaps](GUI_Heatmap.md) |
+| Crash-Punkt | großer Punkt, rot und halb durchsichtig | wo die Crash-Erkennung den Crash verortet: bei „off_lane“ die Stelle neben der Spur, bei „not_detected“ die letzte Stelle, an der das Auto noch erkannt war, bei „no_reaction“ die Stelle, an der es stehen geblieben ist. Zum Prüfen, ob ein Crash an der richtigen Stelle erkannt wird. Bleibt stehen, bis der nächste Befehl kommt |
 | Auto-Punkt | Punkt, orange mit weißem Rand | die erkannte Position des blauen Punkts, verschwindet bei „nicht erkannt“ |
 
-Was später hinzugefügt wird, liegt oben. Der Auto-Punkt verdeckt deshalb die Spur und nicht umgekehrt.
+Was später hinzugefügt wird, liegt oben. Der Auto-Punkt verdeckt deshalb die Spur und nicht umgekehrt, und er bleibt auch über dem großen Crash-Punkt sichtbar.
 
 Die y-Achse zeigt nach unten wie in Bildern üblich, und das Seitenverhältnis ist fest. Wird das Fenster breiter oder schmaler, bleibt das Bild unverzerrt, und an den Rändern entstehen schwarze Streifen. Maus und Rechtsklick-Menü der Ansicht sind ausgeschaltet.
 
@@ -80,6 +81,7 @@ Unten links liegen die Messwerte als halbdurchsichtiger Kasten über dem Bild, w
 | --- | --- |
 | track | grün „detected“, wenn eine Strecke eingerichtet ist, sonst rot |
 | car | grün „found“, wenn der blaue Punkt im letzten Bild erkannt wurde, sonst rot „not found“ |
+| crash | grün „none“, sonst rot der Grund des Crashs („not_detected“, „off_lane“ oder „no_reaction“) |
 | v (m/s) | Geschwindigkeit entlang der Spur |
 | pos (px) | Position des Punkts im Kamerabild |
 | pos (mm) | Weg ab dem Anfang des Startteils |
@@ -146,6 +148,7 @@ Python bearbeitet ein Signal erst, wenn es wieder eigenen Code ausführt. Das pa
 | Abfragetakt (`TELEMETRY_INTERVAL_MS`) | 33 ms | wie oft die GUI den Controller abfragt und neu zeichnet |
 | Farbe der Spur (`LANE_COLOR`) | Orange | wie in der Skizze |
 | Farbe des Auto-Punkts (`CAR_COLOR`) | Orange | wie in der Skizze, mit weißem Rand, damit er sich von der Spur abhebt |
+| Farbe des Crash-Punkts (`CRASH_COLOR`) | Rot, halb durchsichtig | Spur und Kamerabild bleiben darunter sichtbar. Vom Auto-Punkt unterscheidet er sich vor allem durch die Größe |
 | Farben für erkannt und nicht erkannt (`FOUND_COLOR`, `NOT_FOUND_COLOR`) | Grün, Rot | in den Statuswerten, Rot auch für die Absturzmeldung |
 | Schriftgrößen und Abstände (`STYLE_SHEET`) |  | wie bei CSS für Webseiten |
 
