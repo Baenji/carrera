@@ -13,8 +13,8 @@ kein Gas, damit das Frontend immer ein Live-Bild hat. Stopp ist einfach der Befe
 
 Pro Kamerabild entsteht ein Snapshot (siehe snapshot.py): perception und state.py füllen ihn, der
 Controller hängt Aktion, Throttle und Crash an und legt ihn für das Frontend ab. Ablauf wie im
-Sequenzdiagramm im Wiki (Architektur, Frontend). Erkennt die Crash-Erkennung beim Fahren einen
-Crash, hält der Controller an wie bei Stopp.
+Sequenzdiagramm im Wiki (Architektur, Frontend). Die Crash-Erkennung prüft nur, solange das Modell
+fährt (Befehl drive). Erkennt sie einen Crash, hält der Controller an wie bei Stopp.
 
 Hardware-Test ohne Kamera (das Auto fährt stufenweise schneller), aus dem Ordner src/ starten:
   python control.py
@@ -225,7 +225,13 @@ class Controller:
     def publish(self, snapshot: Snapshot) -> None:
         """Hängt Throttle und Crash an, zählt fps und legt den fertigen Snapshot fürs Frontend ab."""
         snapshot.throttle = self.throttle
-        self.crash_detector.check(snapshot)  # braucht den Throttle, deshalb erst hier
+        # Die Crash-Erkennung prüft nur, solange das Modell fährt. Bei watch, beim Einrichten und beim
+        # Fahren zum Start bleibt nur ein schon erkannter Crash im Snapshot, damit das Frontend ihn
+        # nach dem Anhalten weiter anzeigt.
+        if self.running_command == "drive":
+            self.crash_detector.check(snapshot)  # braucht den Throttle, deshalb erst hier
+        else:
+            snapshot.crash = self.crash_detector.crash
         self.frame_times.append(snapshot.time_seconds)
         while snapshot.time_seconds - self.frame_times[0] > FPS_WINDOW_SECONDS:
             self.frame_times.popleft()

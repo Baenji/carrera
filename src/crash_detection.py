@@ -3,7 +3,9 @@
 Gebraucht wird sie fürs Training auf der echten Bahn: Dort soll das Env bei einem Crash die Strafe
 vergeben und die Episode beenden (siehe Architektur im Wiki). Bis es diese Trainingspipeline gibt,
 hängt die Steuerung den Crash an den Snapshot, damit das Frontend ihn anzeigt, und hält beim
-Fahren an.
+Fahren an. Die Steuerung ruft check() nur auf, solange das Modell fährt: Beim Einrichten, beim
+Fahren zum Start oder wenn das Auto mit dem Handregler gefahren oder umgesetzt wird, ist ein
+Abflug kein Fehler des Modells.
 
 Drei Regeln, jede liest nur Werte aus dem fertigen Snapshot:
   not_detected  Das Auto ist länger als NOT_DETECTED_SECONDS nicht erkannt.
