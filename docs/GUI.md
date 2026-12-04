@@ -1,6 +1,6 @@
 # GUI
 
-Die GUI zeigt live, was die Kamera sieht und was die Steuerung daraus macht: das Kamerabild, darüber die eingerichtete Spur und den erkannten Punkt auf dem Auto, dazu Geschwindigkeit, Position und Throttle. Über drei Knöpfe startet man das Fahren, richtet die Strecke ein oder schickt das Auto zum Start.
+Die GUI zeigt live, was die Kamera sieht und was die Steuerung daraus macht: das Kamerabild, darüber die eingerichtete Spur und den erkannten Punkt auf dem Auto, dazu Geschwindigkeit, Position und Throttle. Über vier Knöpfe startet man das Fahren, richtet die Strecke ein, schickt das Auto zum Start oder trainiert das Modell auf der echten Bahn weiter.
 
 Die GUI kennt dabei nur den Controller. Sie gibt ihm Befehle und fragt regelmäßig seinen letzten Stand ab. Kamera, Modell und Arduino fasst sie selbst nie an.
 
@@ -106,6 +106,7 @@ Dass der Kasten über dem Bild liegt, erledigt das Layout von Qt: Kamerabild, Ka
 | ■ | stoppen, also zurück zum reinen Zuschauen | ein Befehl läuft |
 | Rescan | Strecke einrichten, das Auto fährt dabei eine langsame Runde | Arduino verbunden, kein anderer Befehl läuft |
 | Back to start | langsam bis kurz vor den Start fahren | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
+| Train | geladenes Modell auf der echten Bahn weitertrainieren (siehe [Training auf der echten Bahn](Training_echte_Bahn.md)), ■ stoppt und speichert das Modell in die Modellauswahl | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
 
 ▶ und ■ sind derselbe Knopf. Er zeigt ■, sobald irgendein Befehl läuft, auch beim Einrichten und beim Fahren zum Start. So hält derselbe Knopf das Auto in jeder Lage an.
 

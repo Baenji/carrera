@@ -3,6 +3,7 @@
 Das Frontend kennt nur den Controller:
   controller = Controller()
   controller.start_driving(), stop(), start_track_setup(), start_drive_to_start()
+  controller.start_training()  geladenes Modell auf der echten Bahn weitertrainieren, bis stop()
   controller.get_telemetry()   etwa 30-mal pro Sekunde, aus dem GUI-Thread
   controller.load_model(datei) anderes Modell aus find_model_files(), nur wenn kein Befehl läuft
   controller.close()           beim Beenden
@@ -14,7 +15,13 @@ kein Gas, damit das Frontend immer ein Live-Bild hat. Stopp ist einfach der Befe
 Pro Kamerabild entsteht ein Snapshot (siehe snapshot.py): perception und state.py füllen ihn, der
 Controller hängt Aktion, Throttle und Crash an und legt ihn für das Frontend ab. Ablauf wie im
 Sequenzdiagramm im Wiki (Architektur, Frontend). Die Crash-Erkennung prüft nur, solange das Modell
-fährt (Befehl drive). Erkennt sie einen Crash, hält der Controller an wie bei Stopp.
+fährt (Befehl drive) oder eine Trainingsepisode läuft. Erkennt sie beim Fahren einen Crash, hält
+der Controller an wie bei Stopp.
+
+Training auf der echten Bahn (Befehl train, siehe real_training/): PPO läuft in einem eigenen
+Thread, das Env dort holt pro Schritt mit step_training() den Snapshot des nächsten Kamerabilds.
+Der Worker liest weiter als Einziger Kamera und Arduino und reicht Snapshot und Throttle über zwei
+Queues hin und her.
 
 Hardware-Test ohne Kamera (das Auto fährt stufenweise schneller), aus dem Ordner src/ starten:
   python control.py
@@ -58,7 +65,17 @@ LAP_TIMEOUT_SECONDS = 60.0  # so lange darf die langsame Runde beim Einrichten d
 # die genau an der Startlinie hin und her zittert, als Runde zählt.
 MIN_LAP_SECONDS = 0.5
 FPS_WINDOW_SECONDS = 1.0  # fps = verarbeitete Bilder in diesem Zeitfenster, pro Sekunde
-COMMANDS_NEEDING_ARDUINO = ("drive", "set_up_track", "drive_to_start")
+COMMANDS_NEEDING_ARDUINO = ("drive", "set_up_track", "drive_to_start", "train")
+# Beim Training wartet der Worker nach jedem Bild so lange auf den Throttle vom Env. Das Env braucht
+# normalerweise unter 1 ms. Kommt nichts, lernt PPO gerade oder das Env wartet auf das Auto, dann
+# nimmt der Worker das Gas weg.
+TRAINING_THROTTLE_WAIT_SECONDS = 0.01
+# So oft prüft das Env, während es auf einen Snapshot wartet, ob das Training gestoppt wurde
+TRAINING_STOP_CHECK_SECONDS = 1.0
+
+
+class TrainingStopped(Exception):
+    """Der Befehl train läuft nicht mehr, z. B. nach stop(). Beendet model.learn() im Trainings-Thread."""
 
 
 def find_model_files() -> list[Path]:
@@ -115,6 +132,11 @@ class Controller:
         self.previous_position_mm: float | None = None  # Position im Bild davor
         self.last_lap_seconds: float | None = None
         self.best_lap_seconds: float | None = None
+        # Training auf der echten Bahn: Übergabe zwischen Worker und Env (siehe train)
+        self.training_snapshots: queue.Queue[Snapshot] = queue.Queue()
+        self.training_throttles: queue.Queue[int] = queue.Queue()
+        self.training_episode_running = False  # setzt das Env, nur dann prüft die Crash-Erkennung
+        self.training_thread: threading.Thread | None = None
         self.worker = threading.Thread(target=self.run_worker, daemon=True)
         self.worker.start()
 
@@ -131,6 +153,17 @@ class Controller:
 
     def stop(self) -> None:
         self.commands.put("watch")
+
+    def start_training(self) -> None:
+        """Trainiert das geladene Modell auf der echten Bahn weiter, bis stop() kommt."""
+        if self.training_thread is not None and self.training_thread.is_alive():
+            return  # das letzte Training speichert gerade noch sein Modell
+        # Erst hier importieren: real_training importiert selbst control.py
+        from real_training.train import train
+
+        self.commands.put("train")
+        self.training_thread = threading.Thread(target=train, args=(self, self.model_file), daemon=True)
+        self.training_thread.start()
 
     def get_telemetry(self) -> Telemetry:
         """Letzter fertiger Snapshot und der Zustand der Steuerung. Wird aus dem GUI-Thread aufgerufen."""
@@ -170,6 +203,25 @@ class Controller:
         self.message = f"Modell {model_file.name} geladen."
         self.reset_lap_times()  # die Zeiten des alten Modells gelten nicht mehr
 
+    # Für das Env im Trainings-Thread (real_training/environment.py)
+
+    def get_training_snapshot(self) -> Snapshot:
+        """Wartet auf den nächsten Snapshot. Wirft TrainingStopped, sobald der Befehl train nicht mehr läuft."""
+        while True:
+            try:
+                return self.training_snapshots.get(timeout=TRAINING_STOP_CHECK_SECONDS)
+            except queue.Empty:
+                if self.running_command != "train" or not self.worker.is_alive():
+                    raise TrainingStopped
+
+    def step_training(self, throttle: int) -> Snapshot:
+        """Setzt den Throttle und gibt den Snapshot des nächsten Kamerabilds zurück."""
+        # Bilder, die liegen geblieben sind, während PPO gelernt hat, sind schon veraltet
+        while not self.training_snapshots.empty():
+            self.training_snapshots.get_nowait()
+        self.training_throttles.put(throttle)
+        return self.get_training_snapshot()
+
     def close(self) -> None:
         """Beendet den Worker, setzt das Gas auf 0 und gibt Kamera und Arduino frei."""
         self.commands.put(None)
@@ -186,6 +238,7 @@ class Controller:
             "drive": self.drive,
             "set_up_track": self.set_up_track,
             "drive_to_start": self.drive_to_start,
+            "train": self.train,
         }
         try:
             while True:
@@ -225,10 +278,11 @@ class Controller:
     def publish(self, snapshot: Snapshot) -> None:
         """Hängt Throttle und Crash an, zählt fps und legt den fertigen Snapshot fürs Frontend ab."""
         snapshot.throttle = self.throttle
-        # Die Crash-Erkennung prüft nur, solange das Modell fährt. Bei watch, beim Einrichten und beim
-        # Fahren zum Start bleibt nur ein schon erkannter Crash im Snapshot, damit das Frontend ihn
-        # nach dem Anhalten weiter anzeigt.
-        if self.running_command == "drive":
+        # Die Crash-Erkennung prüft nur, solange das Modell fährt oder eine Trainingsepisode läuft.
+        # Sonst bleibt nur ein schon erkannter Crash im Snapshot, damit das Frontend ihn nach dem
+        # Anhalten weiter anzeigt.
+        training_episode = self.running_command == "train" and self.training_episode_running
+        if self.running_command == "drive" or training_episode:
             self.crash_detector.check(snapshot)  # braucht den Throttle, deshalb erst hier
         else:
             snapshot.crash = self.crash_detector.crash
@@ -348,6 +402,29 @@ class Controller:
                 # Meldung und Crash gleich wieder löschen.
                 self.message = f"Crash erkannt ({snapshot.crash.reason}), Fahrt gestoppt."
                 return
+            if self.new_command_waiting():
+                return
+
+    def train(self) -> None:
+        """Fährt fürs Training, bis ein neuer Befehl kommt: reicht jeden Snapshot ans Env und setzt
+        den Throttle, den es zurückschickt. Gelernt wird im Trainings-Thread (start_training)."""
+        for training_queue in (self.training_snapshots, self.training_throttles):
+            while not training_queue.empty():  # Reste vom letzten Training
+                training_queue.get_nowait()
+        self.training_episode_running = False
+        episode_was_running = False
+        for snapshot in generate_states(self.perception):
+            if self.training_episode_running and not episode_was_running:
+                self.crash_detector.reset()  # neue Episode, der alte Crash gilt nicht mehr
+            episode_was_running = self.training_episode_running
+            # Erst prüfen, dann ans Env: Es braucht den Crash im Snapshot. Der Throttle im Snapshot
+            # ist deshalb der, mit dem das Auto in diesem Bild fuhr, nicht der neue.
+            self.publish(snapshot)
+            self.training_snapshots.put(snapshot)
+            try:
+                self.set_throttle(self.training_throttles.get(timeout=TRAINING_THROTTLE_WAIT_SECONDS))
+            except queue.Empty:
+                self.set_throttle(0)
             if self.new_command_waiting():
                 return
 
