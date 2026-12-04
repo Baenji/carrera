@@ -90,6 +90,12 @@ def calculate_position_mm(
     return (progress - start_progress) % 1.0 * lane_length_mm
 
 
+def calculate_distance_to_lane_px(position: tuple[int, int], polygon: np.ndarray) -> float:
+    """Abstand der Position zur Spur in px: Länge des Lots aufs Polygon. Für die Crash-Erkennung."""
+    _, foot_point = calculate_progress(position, polygon)
+    return math.dist(position, foot_point)
+
+
 def save_track_map(track: dict) -> None:
     track = {**track, "polygon": np.asarray(track["polygon"]).tolist()}
     TRACK_MAP_FILE.write_text(json.dumps(track) + "\n", encoding="utf-8")
