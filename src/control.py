@@ -43,7 +43,7 @@ from state import generate_states
 
 # Trainierte Modelle aus src/sim/train.py. Pfad relativ zu dieser Datei, damit es egal ist, von wo
 # aus gestartet wird.
-MODEL_FOLDER = Path(__file__).parent / "model"
+MODEL_FOLDER = Path(__file__).parent / "sim/valid_model"
 MODEL_FILE = MODEL_FOLDER / "ppo_2026-12-01_16-13.zip"  # wird beim Start geladen
 STATE_SHAPE = (3,)  # Form des States aus state.calculate_state, das Modell muss genau den erwarten
 SETUP_THROTTLE = 30  # 0-100, beim Einrichten: langsam, aber schnell genug zum Anfahren. An der Bahn ausprobieren.
