@@ -73,6 +73,7 @@ COMMAND_NAMES = {
     "drive": "Fährt",
     "set_up_track": "Strecke wird eingerichtet",
     "drive_to_start": "Fährt zum Start",
+    "train": "Training",
 }
 STYLE_SHEET = """
 QPushButton { font-size: 18px; padding: 6px 16px; }
@@ -308,8 +309,14 @@ class MainWindow(QMainWindow):
         self.back_to_start_button = QPushButton("Back to start")
         self.back_to_start_button.setToolTip("Langsam bis kurz vor den Start fahren und anhalten")
         self.back_to_start_button.clicked.connect(controller.start_drive_to_start)
+        self.train_button = QPushButton("Train")
+        self.train_button.setToolTip(
+            "Geladenes Modell auf der echten Bahn weitertrainieren, ■ stoppt und speichert. "
+            "Nach einem Crash das Auto wieder auf die Spur setzen."
+        )
+        self.train_button.clicked.connect(controller.start_training)
         button_row = QHBoxLayout()
-        for button in (self.drive_button, self.rescan_button, self.back_to_start_button):
+        for button in (self.drive_button, self.rescan_button, self.back_to_start_button, self.train_button):
             button_row.addWidget(button)
         button_row.addStretch()
 
@@ -560,6 +567,7 @@ class MainWindow(QMainWindow):
         self.drive_button.setEnabled(can_move_car and (self.is_busy or track_ready))
         self.rescan_button.setEnabled(can_move_car and not self.is_busy)
         self.back_to_start_button.setEnabled(can_move_car and track_ready and not self.is_busy)
+        self.train_button.setEnabled(can_move_car and track_ready and not self.is_busy)
         self.update_model_box(telemetry)
 
     def update_model_box(self, telemetry: Telemetry) -> None:
