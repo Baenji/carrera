@@ -17,6 +17,7 @@ dieselben Pixelkoordinaten wie das Kamerabild:
   Tracking-Polygon  PlotDataItem, die beim Einrichten aufgenommene Spur
   Heatmaps          HeatmapCurve, das Spur-Polygon mit einer Farbe pro Abschnitt, je eine für
                     Throttle, Geschwindigkeit und korrigierte Geschwindigkeit (siehe TrackHeatmap)
+  Crash-Punkt       ScatterPlotItem, wo die Crash-Erkennung den Crash verortet (zum Debuggen)
   Auto-Punkt        ScatterPlotItem
 """
 
@@ -52,6 +53,9 @@ from snapshot import Snapshot
 TELEMETRY_INTERVAL_MS = 33  # etwa 30 Abfragen pro Sekunde, wie im Sequenzdiagramm
 LANE_COLOR = "#ff922b"  # orange wie in der Skizze
 CAR_COLOR = "#ff922b"
+# Kräftiges Rot, etwas durchsichtig, damit Spur und Kamerabild darunter sichtbar bleiben. Vom
+# orangen Auto-Punkt unterscheidet er sich vor allem durch die Größe.
+CRASH_COLOR = "#e03131b0"
 FOUND_COLOR = "#69db7c"  # grün
 NOT_FOUND_COLOR = "#ff6b6b"  # rot
 # Wenig Gas blau, mittel weiß, viel Gas orange. Blau und Orange sind die beiden Farbtöne, die auch
@@ -319,14 +323,17 @@ class MainWindow(QMainWindow):
         self.throttle_curve = HeatmapCurve()
         self.speed_curve = HeatmapCurve()
         self.corrected_speed_curve = HeatmapCurve()
+        self.crash_point = pg.ScatterPlotItem(size=36, brush=pg.mkBrush(CRASH_COLOR), pen=pg.mkPen("w", width=2))
         self.car_point = pg.ScatterPlotItem(size=14, brush=pg.mkBrush(CAR_COLOR), pen=pg.mkPen("w", width=2))
-        # Was später hinzukommt, liegt oben
+        # Was später hinzukommt, liegt oben. Der Auto-Punkt liegt über dem Crash-Punkt, sonst wäre
+        # er unter dem großen Punkt verschwunden, wenn das Auto nach einem Crash dort steht.
         for item in (
             self.camera_image,
             self.lane_curve,
             self.throttle_curve,
             self.speed_curve,
             self.corrected_speed_curve,
+            self.crash_point,
             self.car_point,
         ):
             self.view.addItem(item)
@@ -357,6 +364,7 @@ class MainWindow(QMainWindow):
         for name, item, legend, visible in (
             ("Tracking-Polygon", self.lane_curve, None, True),
             ("Auto-Punkt", self.car_point, None, True),
+            ("Crash-Punkt", self.crash_point, None, True),
             ("Heatmap Throttle", self.throttle_curve, self.throttle_legend, False),
             ("Heatmap Geschwindigkeit", self.speed_curve, self.speed_legend, False),
             ("Heatmap Geschwindigkeit korrigiert", self.corrected_speed_curve, self.corrected_speed_legend, False),
@@ -484,7 +492,7 @@ class MainWindow(QMainWindow):
         self.lane_curve.setData(closed_polygon[:, 0], closed_polygon[:, 1])
 
     def draw_snapshot(self, snapshot: Snapshot) -> None:
-        """Kamerabild und Auto-Punkt für einen neuen Snapshot."""
+        """Kamerabild, Auto-Punkt und Crash-Punkt für einen neuen Snapshot."""
         # OpenCV liefert BGR. Ohne levels zeigt pyqtgraph die uint8-Werte direkt an, mit levels
         # würde es jedes Bild in Python umrechnen (mehrere ms pro Bild).
         frame_rgb = cv2.cvtColor(snapshot.frame, cv2.COLOR_BGR2RGB)
@@ -497,6 +505,12 @@ class MainWindow(QMainWindow):
             self.car_point.clear()
         else:
             self.car_point.setData([snapshot.position_px[0]], [snapshot.position_px[1]])
+        # Der Crash steht in jedem Snapshot, bis der Controller den nächsten Befehl bekommt. So lange
+        # bleibt auch der Punkt stehen, nach dem automatischen Stopp also, bis man ▶ oder ■ drückt.
+        if snapshot.crash is None:
+            self.crash_point.clear()
+        else:
+            self.crash_point.setData([snapshot.crash.position_px[0]], [snapshot.crash.position_px[1]])
 
     def update_heatmaps(self, snapshot: Snapshot) -> None:
         """Nimmt den Snapshot in alle Heatmaps auf und zeichnet die eingeschaltete neu."""

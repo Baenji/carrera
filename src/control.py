@@ -13,7 +13,8 @@ kein Gas, damit das Frontend immer ein Live-Bild hat. Stopp ist einfach der Befe
 
 Pro Kamerabild entsteht ein Snapshot (siehe snapshot.py): perception und state.py füllen ihn, der
 Controller hängt Aktion, Throttle und Crash an und legt ihn für das Frontend ab. Ablauf wie im
-Sequenzdiagramm im Wiki (Architektur, Frontend). Der Crash wird nur angezeigt.
+Sequenzdiagramm im Wiki (Architektur, Frontend). Erkennt die Crash-Erkennung beim Fahren einen
+Crash, hält der Controller an wie bei Stopp.
 
 Hardware-Test ohne Kamera (das Auto fährt stufenweise schneller), aus dem Ordner src/ starten:
   python control.py
@@ -190,8 +191,12 @@ class Controller:
             while True:
                 try:
                     command = self.commands.get_nowait()
-                    self.message = ""  # Meldungen gehören immer zum letzten Befehl
+                    # Meldung und Crash gehören immer zum letzten Befehl, jeder neue beginnt ohne
+                    self.message = ""
+                    self.crash_detector.reset()
                 except queue.Empty:
+                    # Ein Befehl ist von selbst fertig oder hat wegen eines Crashs angehalten. Meldung
+                    # und Crash bleiben sichtbar, bis der nächste Befehl kommt.
                     command = "watch"
                 if command is None:  # von close()
                     return
@@ -199,7 +204,6 @@ class Controller:
                     self.message = "Kein Arduino verbunden, nur das Live-Bild geht."
                     continue
                 self.running_command = command
-                self.crash_detector.reset()  # jeder Befehl beginnt ohne Crash
                 try:
                     command_functions[command]()
                 except TrackError as error:  # z. B. fehlendes Tag oder keine Strecke eingerichtet
@@ -312,7 +316,8 @@ class Controller:
                 return
 
     def drive(self) -> None:
-        """Fährt, bis ein neuer Befehl kommt: pro Snapshot Aktion vom Modell holen, als Throttle senden."""
+        """Fährt, bis ein neuer Befehl kommt oder ein Crash erkannt ist: pro Snapshot Aktion vom Modell
+        holen, als Throttle senden."""
         tag_list, lane = self.perception.get_track_layout()
         lane_length_mm = track_parts.calculate_lane_length(tag_list, lane)
         # Neue Fahrt: Die Runde, in der das Auto gerade steht, zählt nicht
@@ -330,7 +335,13 @@ class Controller:
                 snapshot.action = float(actions[0])
                 self.set_throttle(convert_action_to_throttle(snapshot.action))
             self.update_lap_times(snapshot, lane_length_mm)
-            self.publish(snapshot)
+            self.publish(snapshot)  # prüft auch auf einen Crash
+            if snapshot.crash is not None:
+                # Anhalten wie mit stop(), aber ohne die Queue: run_worker setzt das Gas auf 0 und
+                # macht mit watch weiter. Über die Queue käme watch als neuer Befehl und würde
+                # Meldung und Crash gleich wieder löschen.
+                self.message = f"Crash erkannt ({snapshot.crash.reason}), Fahrt gestoppt."
+                return
             if self.new_command_waiting():
                 return
 

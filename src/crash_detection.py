@@ -2,7 +2,8 @@
 
 Gebraucht wird sie fürs Training auf der echten Bahn: Dort soll das Env bei einem Crash die Strafe
 vergeben und die Episode beenden (siehe Architektur im Wiki). Bis es diese Trainingspipeline gibt,
-hängt die Steuerung den Crash nur an den Snapshot, damit das Frontend ihn anzeigt.
+hängt die Steuerung den Crash an den Snapshot, damit das Frontend ihn anzeigt, und hält beim
+Fahren an.
 
 Drei Regeln, jede liest nur Werte aus dem fertigen Snapshot:
   not_detected  Das Auto ist länger als NOT_DETECTED_SECONDS nicht erkannt.
@@ -12,7 +13,7 @@ Drei Regeln, jede liest nur Werte aus dem fertigen Snapshot:
 
 Crash-Zeitpunkt: Für den Reward zählt, wann der Crash passiert ist, nicht wann die Regel anschlägt.
 Bei not_detected ist das das letzte Bild mit erkanntem Auto, bei no_reaction das erste Bild ohne
-Geschwindigkeit trotz Gas.
+Geschwindigkeit trotz Gas. Aus diesem Bild bekommt der Crash Zeit und Position.
 
 Ein Crash bleibt bestehen, bis reset() aufgerufen wird.
 
@@ -40,6 +41,9 @@ NO_REACTION_SECONDS = 0.5  # länger als die Latenz von etwa 110 ms plus Anfahre
 @dataclass(frozen=True)
 class Crash:
     time_seconds: float  # Crash-Zeitpunkt (siehe oben), dieselbe Uhr wie snapshot.time_seconds
+    # Position des Autos im Bild zum Crash-Zeitpunkt. Bei allen drei Regeln ist es in diesem Bild
+    # erkannt, bei no_reaction, weil es ohne Position keine Geschwindigkeit gibt.
+    position_px: tuple[int, int]
     reason: str  # "not_detected", "off_lane" oder "no_reaction"
 
 
@@ -49,8 +53,8 @@ class CrashDetector:
 
     def reset(self) -> None:
         self.crash: Crash | None = None
-        self.last_detected_seconds: float | None = None  # letztes Bild mit erkanntem Auto
-        self.no_reaction_since_seconds: float | None = None  # erstes Bild ohne Geschwindigkeit trotz Gas
+        self.last_detected_snapshot: Snapshot | None = None  # letztes Bild mit erkanntem Auto
+        self.no_reaction_since_snapshot: Snapshot | None = None  # erstes Bild ohne Geschwindigkeit trotz Gas
 
     def check(self, snapshot: Snapshot) -> None:
         """Prüft den fertigen Snapshot (mit Throttle) und hängt den Crash an. Für jedes Bild aufrufen."""
@@ -64,30 +68,32 @@ class CrashDetector:
 
     def check_not_detected(self, snapshot: Snapshot) -> Crash | None:
         if snapshot.position_px is not None:
-            self.last_detected_seconds = snapshot.time_seconds
+            self.last_detected_snapshot = snapshot
         elif (
-            self.last_detected_seconds is not None  # vor dem ersten erkannten Bild kein Crash
-            and snapshot.time_seconds - self.last_detected_seconds > NOT_DETECTED_SECONDS
+            self.last_detected_snapshot is not None  # vor dem ersten erkannten Bild kein Crash
+            and snapshot.time_seconds - self.last_detected_snapshot.time_seconds > NOT_DETECTED_SECONDS
         ):
-            return Crash(self.last_detected_seconds, "not_detected")
+            last_detected = self.last_detected_snapshot
+            return Crash(last_detected.time_seconds, last_detected.position_px, "not_detected")
         return None
 
     def check_off_lane(self, snapshot: Snapshot) -> Crash | None:
         distance_px = snapshot.distance_to_lane_px  # None ohne Auto oder ohne Strecke
         if distance_px is not None and distance_px > MAX_DISTANCE_TO_LANE_PX:
-            return Crash(snapshot.time_seconds, "off_lane")
+            return Crash(snapshot.time_seconds, snapshot.position_px, "off_lane")
         return None
 
     def check_no_reaction(self, snapshot: Snapshot) -> Crash | None:
         if snapshot.throttle is None or snapshot.throttle < MIN_THROTTLE:
-            self.no_reaction_since_seconds = None
+            self.no_reaction_since_snapshot = None
         elif snapshot.speed_mm_per_s is not None and snapshot.speed_mm_per_s < MIN_SPEED_MM_PER_S:
-            if self.no_reaction_since_seconds is None:
-                self.no_reaction_since_seconds = snapshot.time_seconds
-            if snapshot.time_seconds - self.no_reaction_since_seconds > NO_REACTION_SECONDS:
-                return Crash(self.no_reaction_since_seconds, "no_reaction")
+            if self.no_reaction_since_snapshot is None:
+                self.no_reaction_since_snapshot = snapshot
+            no_reaction_since = self.no_reaction_since_snapshot
+            if snapshot.time_seconds - no_reaction_since.time_seconds > NO_REACTION_SECONDS:
+                return Crash(no_reaction_since.time_seconds, no_reaction_since.position_px, "no_reaction")
         elif snapshot.speed_mm_per_s is not None:
-            self.no_reaction_since_seconds = None  # das Auto fährt
+            self.no_reaction_since_snapshot = None  # das Auto fährt
         return None
 
 
