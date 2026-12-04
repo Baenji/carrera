@@ -243,6 +243,11 @@ nur wenige Pixel weit, und die erkannte Position wackelt um ein, zwei Pixel. Die
 Bild zu Bild springt deshalb stark. Stattdessen werden die Paare aus Zeit und Fortschritt der letzten
 0,1 s gesammelt, und nur der älteste und der neueste Wert gehen in die Formel ein.
 
+Das Fenster gleitet mit. Mit jedem Kamerabild kommt vorne ein neues Paar dazu, und Paare, die älter
+als 0,1 s sind, fallen hinten heraus. Die Geschwindigkeit wird also weiterhin für jedes Bild neu
+berechnet, nur eben jedes Mal über die letzten 0,1 s. Sie bleibt nicht 0,1 s lang gleich und springt
+dann, sondern ändert sich mit jedem Bild ein kleines Stück.
+
 ![Geschwindigkeit über das Zeitfenster](img/geschwindigkeit.svg)
 *Jeder Punkt ist der Fortschritt in einem Kamerabild. Hohl: Werte, die älter als das Zeitfenster sind
 und herausgefallen sind.*

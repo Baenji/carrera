@@ -28,12 +28,7 @@ flowchart TB
         SP["zweite Heatmap<br/>mit der Geschwindigkeit<br/>aus der Perception"] -->|"⇒ Auto scheinbar schnell<br/>in der Kurve: Werte liegen<br/>etwa 10 cm zu weit vorn"| AB["Tempo selbst aus<br/>dem Weg von A nach B"]
         AB -->|"⇒ unruhiger und ein anderes<br/>Zeitfenster als beim Modell"| KO["derselbe Wert,<br/>eingetragen in der Mitte<br/>des Zeitfensters"]
     end
-    subgraph mittelung ["Mitteln"]
-        direction LR
-        G["gleitender Mittelwert<br/>über die letzten Runden"] -->|"⇒ stützt sich nur auf wenige Runden,<br/>das Modell fährt aber<br/>jede Runde gleich"| MF["Durchschnitt über<br/>die ganze Fahrt"]
-    end
-    darstellung -->|"⇒ die Trägheit des Autos sieht man<br/>nur zusammen mit der Geschwindigkeit"| geschwindigkeit
-    geschwindigkeit --> mittelung
+    darstellung -->|"⇒ Geschwindigkeit auch interessant und folgt dem gleichen Prinzip"| geschwindigkeit
 ```
 
 ---
@@ -88,21 +83,27 @@ flowchart TD
 - Sie bekommen den Wert des älteren Snapshots A, bei der Throttle- und der normalen Geschwindigkeits-Heatmap. Die korrigierte macht es anders, siehe unten.
 - Beim Throttle stimmt das, denn der Arduino hält einen Wert, bis der nächste Befehl kommt. Der Throttle verläuft also in Stufen, und während das Auto von A nach B fuhr, lag der Throttle von A an.
 
-![Throttle als Treppe und die aufgefüllten Polygonpunkte](img/heatmap_treppe.svg)
+<p align="center">
+  <img src="img/heatmap_treppe.svg" alt="Throttle als Treppe und die aufgefüllten Polygonpunkte">
+</p>
 
 - Ganz genau ist das beim Throttle nicht. Die Steuerung rechnet mit jedem Kamerabild, zwischen A und B gab es also noch ein Bild mit eigenem Throttle, das die GUI nie gesehen hat.
 - Die Geschwindigkeit ändert sich dagegen fließend, zwischen A und B liegt sie irgendwo dazwischen. Der Wert von A ist dort eine Näherung.
 
-![Geschwindigkeit zwischen zwei Snapshots und die aufgefüllten Polygonpunkte](img/heatmap_geschwindigkeit.svg)
+<p align="center">
+  <img src="img/heatmap_geschwindigkeit.svg" alt="Geschwindigkeit zwischen zwei Snapshots und die aufgefüllten Polygonpunkte">
+</p>
 
-- Ein Mittelwert aus A und B wäre bei beiden etwas genauer. Zwischen zwei Snapshots liegen aber nur 33 ms, und in dieser Zeit ändert sich wenig. Deshalb bleibt es beim einfacheren Wert von A.
+- Ein Mittelwert aus A und B wäre bei beiden etwas genauer. Zwischen zwei Snapshots liegen aber nur 33 ms (die GUI fragt den Controller mit etwa 30 Hz ab), und in dieser Zeit ändert sich wenig. Deshalb bleibt es beim einfacheren Wert von A.
 - Die korrigierte Geschwindigkeit trägt den Wert an einer anderen Stelle ein:
   - Die Geschwindigkeit aus der Perception ist der Durchschnitt über ein Zeitfenster von 0,1 s. Sie gehört deshalb zur Mitte des Fensters, 50 ms zurück, und nicht zur aktuellen Position. Zusammen mit dem Wert von A liegt die normale Geschwindigkeits-Heatmap dadurch etwa 10 cm zu weit vorn.
-  - Die korrigierte Heatmap nimmt denselben Wert und trägt ihn dort ein, wo die Mitte des Fensters liegt. Bei etwa 33 ms Takt ist das das Stück zwischen den beiden Snapshots vor dem aktuellen.
+  - Die korrigierte Heatmap nimmt denselben Wert und trägt ihn dort ein, wo die Mitte des Fensters liegt. Bei 33 ms Abfragetakt der GUI ist das das Stück zwischen den beiden Snapshots vor dem aktuellen.
   - Werte und Glättung bleiben wie bei der normalen Heatmap, nur die Lage stimmt. Das setzt das Zeitfenster von 0,1 s voraus. Ändert es sich in der Perception, muss die Korrektur angepasst werden.
   - Mit den Logs bei konstantem Throttle nachgemessen, verglichen mit einer zentriert berechneten Geschwindigkeit als Referenz: Die normale Heatmap liegt etwa 8 cm zu weit vorn, die korrigierte etwa 2 cm daneben, also ungefähr ein Polygonpunkt.
 
-![Normale und korrigierte Geschwindigkeit: wo der Wert gilt und wo er eingetragen wird](img/heatmap_korrigiert.svg)
+<p align="center">
+  <img src="img/heatmap_korrigiert.svg" alt="Normale und korrigierte Geschwindigkeit: wo der Wert gilt und wo er eingetragen wird">
+</p>
 
 - So sieht das mit echten Daten aus. Die Logs bei konstantem Throttle 40 sind wie live durch die GUI gespielt, links normal, rechts korrigiert:
   - Gleiche Werte, gleiche Skala, die korrigierte ist um etwa 10 cm gegen die Fahrtrichtung verschoben.
