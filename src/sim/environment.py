@@ -22,7 +22,7 @@ def throttle_consts_laden():
 
 class CarreraEnv(gym.Env):
 
-    def __init__(self, layout: str = "1 3 R R L 3 L R R 3 1 R 3 3 3 R 3"):
+    def __init__(self, layout: str = "1 3 R R L 3 L R R 3 1 R 3 3 3 R"):
         
         # Streckensegmente werden durch (Länge, Radius) angegeben
         # Geraden: kurz (1), mittel (2), lang (3); Kurven: Linkskurve (L, innen), Rechtskurve (R, außen)
