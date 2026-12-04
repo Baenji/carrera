@@ -1,7 +1,7 @@
 """State für den Agenten: die normierten Werte, die das Modell aus der aktuellen Lage des Autos bekommt.
 
 Dieselbe Rechnung für die Simulation und die echte Bahn, damit das Modell an der Bahn genau die
-Zahlen sieht, mit denen es trainiert wurde. Format wie CarreraEnv._get_obs() in sim/environment.py.
+Zahlen sieht, mit denen es trainiert wurde. Format wie CarreraEnv._get_obs() in src/sim/environment.py.
 
 State = [Kurvenrest, Distanz zur nächsten Kurve, Geschwindigkeit], jeweils auf 0 bis 1 normiert:
   Kurvenrest                  In einer Kurve der Weg bis zu ihrem Ende, auf einer Geraden 0.
@@ -29,7 +29,7 @@ import numpy as np
 import track_parts
 from snapshot import Snapshot
 
-# Normierung: muss zu d_max und v_max in sim/environment.py passen, sonst sieht das Modell an der
+# Normierung: muss zu d_max und v_max in src/sim/environment.py passen, sonst sieht das Modell an der
 # echten Bahn andere Zahlen als im Training. Ändert sich ein Wert, muss das Modell neu trainiert
 # werden. Sobald die Simulation state.py direkt nutzt, stehen die Werte nur noch hier.
 MAX_DISTANCE_MM = 1260.0

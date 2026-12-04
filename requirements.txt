@@ -1,4 +1,4 @@
-# Gemeinsame Abhängigkeiten für den Neubau (src/, sim/, experiments/), getestet mit Python 3.11.
+# Gemeinsame Abhängigkeiten für den Neubau (src/, experiments/), getestet mit Python 3.11.
 # Gilt für Windows, macOS und Linux: pip installiert die mit "; sys_platform == ..." markierten
 # Pakete nur auf dem jeweiligen Betriebssystem.
 #
@@ -27,7 +27,7 @@ matplotlib==3.11.2
 # GUI (src/gui.py). PySide6-Essentials sind die Qt-Grundmodule ohne die großen Zusatzmodule.
 PySide6-Essentials==6.12.1
 pyqtgraph==0.14.0
-# Alte Test-GUI in sim/einfache Arduinosteuerung/
+# Alte Test-GUI in src/sim/einfache Arduinosteuerung/
 dearpygui==2.3.1
 
 # Kamera unter macOS: Frames über PyAV, weil OpenCV dort höchstens 30 fps liefert

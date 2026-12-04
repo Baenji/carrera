@@ -41,7 +41,7 @@ from perception.track_detector import TrackError
 from snapshot import Snapshot
 from state import generate_states
 
-# Trainierte Modelle aus sim/train.py. Pfad relativ zu dieser Datei, damit es egal ist, von wo
+# Trainierte Modelle aus src/sim/train.py. Pfad relativ zu dieser Datei, damit es egal ist, von wo
 # aus gestartet wird.
 MODEL_FOLDER = Path(__file__).parent / "model"
 MODEL_FILE = MODEL_FOLDER / "ppo_2026-12-01_16-13.zip"  # wird beim Start geladen
@@ -65,7 +65,7 @@ def find_model_files() -> list[Path]:
 
 
 def convert_action_to_throttle(action: float) -> int:
-    """Aktion -1 bis 1 linear auf Throttle 0 bis 100, genau wie in sim/environment.py (step)."""
+    """Aktion -1 bis 1 linear auf Throttle 0 bis 100, genau wie in src/sim/environment.py (step)."""
     return round((action + 1) / 2 * 100)
 
 
@@ -321,7 +321,7 @@ class Controller:
                 self.set_throttle(0)
             else:
                 # deterministic=True: ohne das Erkundungsrauschen aus dem Training, wie in
-                # sim/evaluate.py. predict() gibt ein Array mit einer Aktion zurück.
+                # src/sim/evaluate.py. predict() gibt ein Array mit einer Aktion zurück.
                 actions, _ = self.model.predict(snapshot.state, deterministic=True)
                 snapshot.action = float(actions[0])
                 self.set_throttle(convert_action_to_throttle(snapshot.action))

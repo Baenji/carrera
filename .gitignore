@@ -12,7 +12,7 @@ __pycache__/
 # NumPy-Dateien (z.B. aufgenommenes Strecken-Polygon, hängt vom Kameraaufbau ab)
 *.npy
 tb_logs/
-sim/models/
+src/sim/models/
 
 # Eingerichtete Strecke (Polygon in Pixeln, hängt vom Kameraaufbau ab)
 src/perception/track_map.json

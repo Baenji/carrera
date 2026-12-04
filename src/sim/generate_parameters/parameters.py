@@ -3,13 +3,13 @@
 Daraus sollen später die Konstanten (K, T) für throttle_consts in environment.py bestimmt werden.
 
 Voraussetzungen:
-  - Arduino mit carrera_controller_pwm.ino (sim/einfache Arduinosteuerung) ist per USB angeschlossen
+  - Arduino mit carrera_controller_pwm.ino (src/sim/einfache Arduinosteuerung) ist per USB angeschlossen
   - Kamera (Brio) hängt über der Bahn, das Auto hat den blauen Punkt
-  - sim/car_to_track/track_polygon.npy existiert (vorher einmal car_speed.py starten und mit [r] aufnehmen)
+  - src/sim/car_to_track/track_polygon.npy existiert (vorher einmal car_speed.py starten und mit [r] aufnehmen)
 
 Start:
-  python sim/generate_parameters/parameters.py                                  # neu messen + auswerten
-  python sim/generate_parameters/parameters.py --raw raw_vals_2026-11-27_14-31.json   # nur vorhandene Rohwerte auswerten
+  python src/sim/generate_parameters/parameters.py                                  # neu messen + auswerten
+  python src/sim/generate_parameters/parameters.py --raw raw_vals_2026-11-27_14-31.json   # nur vorhandene Rohwerte auswerten
 """
 
 from __future__ import annotations
@@ -86,17 +86,17 @@ def calc_parameters(messwerte):
         parameters[throttle] = (K, T)
     return parameters
 
-DATEN = Path(__file__).resolve().parent  # sim/generate_parameters/
+DATEN = Path(__file__).resolve().parent  # src/sim/generate_parameters/
 
 def speichern(daten, dateiname):
-    """Speichert ein Dict {throttle: ...} als JSON in sim/generate_parameters/."""
+    """Speichert ein Dict {throttle: ...} als JSON in src/sim/generate_parameters/."""
     with open(DATEN / dateiname, "w") as f:
         json.dump(daten, f, indent=2, default=float)  # default=float: numpy-Zahlen in normale floats umwandeln
     print(f"Gespeichert: {DATEN / dateiname}")
 
 def laden(dateiname):
     """Lädt ein gespeichertes Dict. JSON-Schlüssel sind Strings -> wieder zu int machen.
-    dateiname: Pfad oder nur Dateiname (wird dann in sim/generate_parameters/ gesucht)."""
+    dateiname: Pfad oder nur Dateiname (wird dann in src/sim/generate_parameters/ gesucht)."""
     pfad = Path(dateiname)
     if not pfad.exists():
         pfad = DATEN / pfad.name
@@ -126,14 +126,14 @@ def taste_n_gedrueckt() -> bool:
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, alt)
 
-ROOT = Path(__file__).resolve().parents[2]  # carrera/
+SIM_FOLDER = Path(__file__).resolve().parents[1]  # src/sim/
 
 # Anbindung Arduinoprogramm um Auto über dieses Skript mit bestimmter Geschwindigkeit fahren zu lassen
-sys.path.insert(0, str(ROOT / "sim" / "einfache Arduinosteuerung"))
+sys.path.insert(0, str(SIM_FOLDER / "einfache Arduinosteuerung"))
 from arduinosteuerung import ArduinoInterface  # noqa: E402
 
 # Anbindung an das Skript zum Messen der Geschwindigkeit ich will hier drin den return der speed() funktion
-sys.path.insert(0, str(ROOT / "sim" / "car_to_track"))
+sys.path.insert(0, str(SIM_FOLDER / "car_to_track"))
 from car_speed import kamera_starten, main as speed_stream  # noqa: E402
 
 

@@ -9,7 +9,7 @@ Stable-Baselines3).
 | Ordner | Inhalt |
 |---|---|
 | `src/` | Gesamtsystem: Wahrnehmung, Steuerung, Arduino |
-| `sim/` | Simulation, Training und Auswertung der Modelle, siehe `sim/readme.md` |
+| `src/sim/` | Simulation, Training und Auswertung der Modelle, siehe `src/sim/readme.md` |
 | `experiments/` | Eigenständige Experimente, jedes mit eigener README |
 | `archiv/` | Code des Vorjahresteams, wird nicht weiterentwickelt |
 
@@ -110,7 +110,7 @@ Ohne GUI gibt es dasselbe als Terminal-Menü: `python main.py`. Befehle im Menü
 `s` zum Start fahren, `f` fahren, `x` Stopp, `t` Telemetrie ausgeben, `q` beenden. Die Steuerung läuft
 im Hintergrund weiter, während das Menü auf die Eingabe wartet. `Ctrl+C` beendet und setzt das Gas auf 0.
 
-Training und Auswertung der Modelle sind in `sim/readme.md` beschrieben.
+Training und Auswertung der Modelle sind in `src/sim/readme.md` beschrieben.
 
 ## Strecke einrichten
 
