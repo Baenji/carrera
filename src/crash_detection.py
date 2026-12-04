@@ -51,9 +51,9 @@ NO_REACTION_SECONDS = 0.5  # länger als die Latenz von etwa 110 ms plus Anfahre
 # verortet. Die gemessene Latenz von etwa 110 ms (LATENZ_S in src/sim/environment.py) ist eine
 # untere Grenze.
 CRASH_LOOKBACK_MS = {
-    "not_detected": 0,
-    "off_lane": 0,
-    "no_reaction": 0,
+    "not_detected": 50,
+    "off_lane": 125,
+    "no_reaction": 500,
 }
 # So weit reicht der Verlauf der erkannten Positionen zurück. Die 2 s decken die Zeit ab, die eine
 # Regel nach dem Crash-Zeitpunkt noch zum Anschlagen braucht.
