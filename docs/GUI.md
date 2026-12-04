@@ -53,7 +53,7 @@ Das Kamerabild und alles darüber liegt in einer gemeinsamen Ansicht von pyqtgra
 | Kamerabild | Bild | das aktuelle Kamerabild |
 | Tracking-Polygon | Linie, orange | die beim Einrichten aufgenommene Spur, zum ersten Punkt geschlossen |
 | Heatmap Throttle, Heatmap Geschwindigkeit, Heatmap Geschwindigkeit korrigiert | Linie, jeder Abschnitt in eigener Farbe, mit Legende, immer höchstens eine an | mittlerer Throttle des Modells beziehungsweise mittlere Geschwindigkeit über die aktuelle Fahrt, siehe [Heatmaps](GUI_Heatmap.md) |
-| Crash-Punkt | großer Punkt, rot und halb durchsichtig | wo die Crash-Erkennung den Crash verortet: bei „off_lane“ die Stelle neben der Spur, bei „not_detected“ die letzte Stelle, an der das Auto noch erkannt war, bei „no_reaction“ die Stelle, an der es stehen geblieben ist. Zum Prüfen, ob ein Crash an der richtigen Stelle erkannt wird. Bleibt stehen, bis der nächste Befehl kommt |
+| Crash-Punkt | großer Punkt, rot und halb durchsichtig | wo die Crash-Erkennung den Crash verortet: bei „off_lane“ die Stelle neben der Spur, bei „not_detected“ die letzte Stelle, an der das Auto noch erkannt war, bei „no_reaction“ die Stelle, an der es stehen geblieben ist, jeweils um den Rückblick der Regel zurückverlegt (`CRASH_LOOKBACK_MS` in `crash_detection.py`). Zum Prüfen, ob ein Crash an der richtigen Stelle erkannt wird, und zum Einstellen der drei Rückblicke. Bleibt stehen, bis der nächste Befehl kommt |
 | Auto-Punkt | Punkt, orange mit weißem Rand | die erkannte Position des blauen Punkts, verschwindet bei „nicht erkannt“ |
 
 Was später hinzugefügt wird, liegt oben. Der Auto-Punkt verdeckt deshalb die Spur und nicht umgekehrt, und er bleibt auch über dem großen Crash-Punkt sichtbar.
