@@ -1,23 +1,16 @@
 import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
-import math
 from collections import deque
 
 import json
 from pathlib import Path
 
-PARAM_DATEI = Path(__file__).parent / "generate_parameters" / "parameters_2026-11-27_14-31.json"
 TOTZONE = 19   # darunter fährt das Auto nicht
-
+FAHRPHYSIK_DATEI = Path(__file__).parents[2] / "experiments" / "driving_physics" / "fahrphysik_werte.json"
 # So lange dauert es an der echten Bahn, bis eine Änderung beim Modell ankommt
 # (Throttle -> Auto -> Kamerabild -> State)
 LATENZ_S = 0.11
-
-def throttle_consts_laden():
-    gemessen = {int(k): tuple(v) for k, v in json.load(open(PARAM_DATEI)).items()}
-    # Totzone: steht; T beliebig > 0 (wird nur zum Teilen gebraucht)
-    return [(0.0, 0.4) if p < TOTZONE else gemessen[p] for p in range(101)]
 
 
 class CarreraEnv(gym.Env):
@@ -63,16 +56,15 @@ class CarreraEnv(gym.Env):
         self.dt = 1 / 60  # Weil 60 fps liegt zwischen zwei Bildern 1/60 einer Sekunde
         self.max_steps = round(20/self.dt) # Dadurch wird festgelegt, das eine Episode immer 20sek lang ist -> mit 2 m/s ca 10 Runden 
         self.latenz_schritte = round(LATENZ_S / self.dt) # Entspricht rund 7 Schritten bei 1/60 als dt
-        self.v_max = 3200 # Maximal Geschwindigkeit die das Auto erreichen kann #TODO: Wert berichtigen
+        self.v_max = 3400 # Maximal Geschwindigkeit die das Auto erreichen kann #TODO: Wert berichtigen
         self.d_max = 1260 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann # TODO: Wert berichtigen
         self.v_crash = 2000 #TODO: Berichtigen ->Kurvenaustrittsgeschwindigkeit muss gemessen werden
-        # In der Liste stehen die Konstanten K und T für jeden throttle in der Form (K,T)
-        # Ein Eintrag pro Throttlewert 0..100 -> 101 Einträge
-        # Schätzung: unter 10 % Totzone (Auto bewegt sich nicht), darüber linear bis v_max; T ca. 0.4 s
-        # -> durch Messungen ersetzen
-        self.throttle_consts = throttle_consts_laden()
- 
 
+        werte = json.load(open(FAHRPHYSIK_DATEI))
+        self.throttle_consts = [tuple(werte["k_und_t"][str(gas)]) for gas in range(101)]
+        self.coasting_deceleration = werte["ausrollverzoegerung_mm_per_s2"]
+        self.cornering_deceleration = werte["kurvenverzoegerung_mm_per_s2"] # Ausrollverzögerung
+        
     def _get_obs(self):
         obs = np.array([
             self._dst_curve_end / self.d_max, 
@@ -126,12 +118,20 @@ class CarreraEnv(gym.Env):
 
         # Parameter für PT1-Glied auswählen
         K,T = self.throttle_consts[int(round(throttle))] # Listenindex muss ein Integer sein (0..100)
-        faktor = np.exp(-self.dt /T)
         v_alt = self._speed
-        v_ziel = K
+        
+        # Beschleunigung berechnen
+        if throttle <= TOTZONE: # Totzohne
+            acceleration = -self.coasting_deceleration
+        else: 
+           acceleration = (K - self._speed) / T
+           acceleration = max(acceleration, -self.coasting_deceleration) 
 
-        self._speed = v_ziel + (v_alt-v_ziel) * faktor
-        strecke = v_ziel * self.dt + (v_alt - v_ziel) * T * (1 - faktor)
+        if self._dst_curve_end > 0:
+            acceleration -= self.cornering_deceleration
+       
+        self._speed = max(v_alt + acceleration * self.dt, 0.0)
+        strecke = (v_alt + self._speed) / 2 * self.dt # Innerhalb eines Schritts, ist die Beschleunigung konstant. Die Geschwindigkeit, ändert sich aber gleichmäßig -> wir nehmen den Durchschnitt
 
         # Laufband: am Streckenende wieder bei 0 anfangen
         self._pos = (self._pos + strecke) % self.track_len
