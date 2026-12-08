@@ -58,7 +58,7 @@ class CarreraEnv(gym.Env):
         self.latenz_schritte = round(LATENZ_S / self.dt) # Entspricht rund 7 Schritten bei 1/60 als dt
         self.v_max = 3400 # Maximal Geschwindigkeit die das Auto erreichen kann #TODO: Wert berichtigen
         self.d_max = 1260 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann # TODO: Wert berichtigen
-        self.v_crash = 2000 #TODO: Berichtigen ->Kurvenaustrittsgeschwindigkeit muss gemessen werden
+        self.v_crash = 2400 #TODO: Berichtigen ->Kurvenaustrittsgeschwindigkeit muss gemessen werden
 
         werte = json.load(open(FAHRPHYSIK_DATEI))
         self.throttle_consts = [tuple(werte["k_und_t"][str(gas)]) for gas in range(101)]
