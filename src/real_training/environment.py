@@ -19,8 +19,9 @@ Anders als in der Simulation:
   Latenz     Steckt in der echten Bahn, deshalb kein Puffer wie in der Simulation.
   Aussetzer  Ohne State (Auto kurz nicht erkannt) bleibt der letzte State, und es gibt keinen
              Reward. Länger nicht erkannt ist ein Crash.
-  Crash      Wird erst nach dem Crash-Zeitpunkt erkannt. Das Env meldet, wie viele Schritte er
-             zurückliegt, crash_penalty.py verlegt die Strafe dorthin.
+  Crash      Wird erst nach dem Crash-Zeitpunkt erkannt. Das Env rechnet den Rückblick der Regel
+             dazu und meldet, wie viele Schritte der Crash zurückliegt. crash_penalty.py verlegt
+             die Strafe dorthin.
 """
 
 from __future__ import annotations
@@ -40,6 +41,17 @@ if TYPE_CHECKING:
 # Wie in der Simulation: Reward pro Sekunde bei Höchstgeschwindigkeit und Strafe für einen Crash
 REWARD_PER_SECOND_AT_MAX_SPEED = 20
 CRASH_PENALTY = -10
+# Um so viel liegt die Aktion, die zum Crash geführt hat, vor dem Crash-Zeitpunkt der Crash-Erkennung,
+# pro Regel. Dazu gehört die Latenz (Throttle -> Auto -> Kamerabild) von etwa 110 ms und die Zeit, bis
+# eine Regel den Crash verortet: not_detected nimmt schon das letzte Bild, in dem das Auto zu sehen
+# war, off_lane erst eines, in dem es deutlich neben der Spur ist.
+CRASH_LOOKBACK_MS = {
+    "not_detected": 50,
+    "off_lane": 125,
+    # Ab dem ersten Bild ohne Geschwindigkeit: Latenz plus SPEED_WINDOW_SECONDS der Perception.
+    # Geschätzt, nicht an der Bahn geprüft.
+    "no_reaction": 200,
+}
 # Liegt zwischen zwei Schritten mehr Zeit, hat PPO dazwischen gelernt (bei 60 fps sonst etwa 17 ms)
 MAX_STEP_SECONDS = 0.1
 # So lange muss das Auto vor einer Episode auf der Spur stehen. Nach dem Einsetzen soll die Hand
@@ -99,10 +111,12 @@ class RealTrackEnv(gym.Env):
                 self.controller.message = "Crash (no_reaction), Auto anheben und wieder einsetzen."
             else:
                 self.controller.message = f"Crash ({snapshot.crash.reason}), Auto wieder auf die Spur setzen."
-            # Crash-Schritt: der letzte, dessen Snapshot nicht nach dem Crash-Zeitpunkt liegt. Liegt
-            # der Crash-Zeitpunkt vor der Episode, der erste Schritt.
+            # Crash-Schritt: der letzte, dessen Snapshot nicht nach dem Crash-Zeitpunkt minus Rückblick
+            # liegt. Liegt dieser Zeitpunkt vor der Episode, der erste Schritt.
+            crash = snapshot.crash
+            crash_time_seconds = crash.time_seconds - CRASH_LOOKBACK_MS[crash.reason] / 1000
             steps_after_crash = sum(
-                time_seconds > snapshot.crash.time_seconds for time_seconds in self.step_times_seconds
+                time_seconds > crash_time_seconds for time_seconds in self.step_times_seconds
             )
             steps_back = min(steps_after_crash, len(self.step_times_seconds) - 1)
             return self.last_state, CRASH_PENALTY, True, False, {"crash_steps_back": steps_back}

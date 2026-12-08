@@ -2,9 +2,9 @@
 
 Die Crash-Erkennung schlägt erst nach dem Crash an, bei not_detected zum Beispiel eine halbe Sekunde
 später. Bis dahin hat das Env schon weitere Schritte mit normalem Reward an PPO gegeben. Die Strafe
-gehört aber an den Schritt, der ins Bild zum Crash-Zeitpunkt geführt hat (crash.time_seconds, siehe
-crash_detection.py), und dort endet die Episode. Die Schritte danach zeigen nur noch das abfliegende
-oder stehende Auto, ihre Aktionen bewirken nichts mehr.
+gehört aber an den Schritt, der zum Crash geführt hat (crash.time_seconds aus crash_detection.py
+minus CRASH_LOOKBACK_MS aus environment.py), und dort endet die Episode. Die Schritte danach zeigen
+nur noch das abfliegende oder stehende Auto, ihre Aktionen bewirken nichts mehr.
 
 PPO sammelt n_steps Schritte im Rollout-Puffer und lernt erst danach. Wird ein Crash erkannt, stehen
 die Schritte seit dem Crash-Zeitpunkt also noch im Puffer und lassen sich dort korrigieren:

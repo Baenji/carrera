@@ -53,7 +53,7 @@ Das Kamerabild und alles darüber liegt in einer gemeinsamen Ansicht von pyqtgra
 | Kamerabild | Bild | das aktuelle Kamerabild |
 | Tracking-Polygon | Linie, orange | die beim Einrichten aufgenommene Spur, zum ersten Punkt geschlossen |
 | Heatmap Throttle, Heatmap Geschwindigkeit, Heatmap Geschwindigkeit korrigiert | Linie, jeder Abschnitt in eigener Farbe, mit Legende, immer höchstens eine an | mittlerer Throttle des Modells beziehungsweise mittlere Geschwindigkeit über die aktuelle Fahrt, siehe [Heatmaps](GUI_Heatmap.md) |
-| Crash-Punkt | großer Punkt, rot und halb durchsichtig | wo die Crash-Erkennung den Crash verortet: bei „off_lane“ die Stelle neben der Spur, bei „not_detected“ die letzte Stelle, an der das Auto noch erkannt war, bei „no_reaction“ die Stelle, an der es stehen geblieben ist, jeweils um den Rückblick der Regel zurückverlegt (`CRASH_LOOKBACK_MS` in `crash_detection.py`). Zum Prüfen, ob ein Crash an der richtigen Stelle erkannt wird, und zum Einstellen der drei Rückblicke. Erkannt wird nur, solange das Modell fährt. Bleibt stehen, bis der nächste Befehl kommt |
+| Crash-Punkt | großer Punkt, rot und halb durchsichtig | wo die Crash-Erkennung den Crash verortet: bei „off_lane“ die Stelle neben der Spur, bei „not_detected“ die letzte Stelle, an der das Auto noch erkannt war, bei „no_reaction“ die Stelle, an der es stehen geblieben ist. Zum Prüfen, ob ein Crash an der richtigen Stelle erkannt wird. Den Rückblick, mit dem das Training die Strafe noch weiter zurückverlegt, zeigt er nicht. Erkannt wird nur, solange das Modell fährt. Bleibt stehen, bis der nächste Befehl kommt |
 | Auto-Punkt | Punkt, orange mit weißem Rand | die erkannte Position des blauen Punkts, verschwindet bei „nicht erkannt“ |
 
 Was später hinzugefügt wird, liegt oben. Der Auto-Punkt verdeckt deshalb die Spur und nicht umgekehrt, und er bleibt auch über dem großen Crash-Punkt sichtbar.
@@ -106,7 +106,7 @@ Dass der Kasten über dem Bild liegt, erledigt das Layout von Qt: Kamerabild, Ka
 | ■ | stoppen, also zurück zum reinen Zuschauen | ein Befehl läuft |
 | Rescan | Strecke einrichten, das Auto fährt dabei eine langsame Runde | Arduino verbunden, kein anderer Befehl läuft |
 | Back to start | langsam bis kurz vor den Start fahren | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
-| Train | geladenes Modell auf der echten Bahn weitertrainieren (siehe [Training auf der echten Bahn](Training_echte_Bahn.md)), ■ stoppt und speichert das Modell in die Modellauswahl | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
+| Train | geladenes Modell auf der echten Bahn weitertrainieren (siehe [Training auf der echten Bahn](Training_echte_Bahn.md)), ■ stoppt und speichert das Modell, in der Modellauswahl erscheint es nach einem Neustart der GUI | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
 
 ▶ und ■ sind derselbe Knopf. Er zeigt ■, sobald irgendein Befehl läuft, auch beim Einrichten und beim Fahren zum Start. So hält derselbe Knopf das Auto in jeder Lage an.
 
