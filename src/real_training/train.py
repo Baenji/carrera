@@ -1,8 +1,8 @@
 """Training auf der echten Bahn: trainiert ein Modell aus der Simulation mit PPO weiter.
 
 Läuft im eigenen Thread, gestartet von controller.start_training() (Knopf "Train" in der GUI), bis
-stop() kommt. Dann wird das Modell in control.MODEL_FOLDER gespeichert und taucht in der
-Modellauswahl auf.
+stop() kommt. Dann wird das Modell in control.MODEL_FOLDER gespeichert. In der Modellauswahl taucht
+es erst nach einem Neustart der GUI auf, sie liest die Liste nur beim Start.
 
 Übernommen aus src/sim/train.py: PPO mit denselben Hyperparametern. Die kommen beim Laden aus der
 Modelldatei (learning_rate, gamma, gSDE, n_steps ...). Anders als dort:
