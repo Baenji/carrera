@@ -119,7 +119,10 @@ def open_camera(
     camera.set(cv2.CAP_PROP_FRAME_WIDTH, width)
     camera.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
     camera.set(cv2.CAP_PROP_FPS, fps)
-    camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    # 2 statt 1: Mit nur einem Puffer hat die Kamera unter Linux (V4L2) keinen freien Puffer, solange
+    # OpenCV das letzte Bild noch hält, und verwirft jedes zweite Bild -> 30 statt 60 fps.
+    # Mit 2 Puffern ist das gelesene Bild höchstens ein Bild alt.
+    camera.set(cv2.CAP_PROP_BUFFERSIZE, 2)
     actual_width = int(camera.get(cv2.CAP_PROP_FRAME_WIDTH))
     actual_height = int(camera.get(cv2.CAP_PROP_FRAME_HEIGHT))
     print(

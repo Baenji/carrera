@@ -56,9 +56,13 @@ def detect_tags(gray: np.ndarray, detector: Detector) -> list[dict]:
     for detection in detector.detect(gray):
         if detection.hamming != 0 or detection.tag_id not in PARTS:
             continue
-        corners = detection.corners  # pupil_apriltags: [unten links, unten rechts, oben rechts, oben links]
+        corners = (
+            detection.corners
+        )  # pupil_apriltags: [unten links, unten rechts, oben rechts, oben links]
         up = (corners[2] + corners[3]) / 2 - detection.center  # Richtung der Oberkante
-        side_length_px = np.mean([np.linalg.norm(corners[index] - corners[index - 1]) for index in range(4)])
+        side_length_px = np.mean(
+            [np.linalg.norm(corners[index] - corners[index - 1]) for index in range(4)]
+        )
         tags.append(
             {
                 "id": detection.tag_id,
@@ -70,6 +74,17 @@ def detect_tags(gray: np.ndarray, detector: Detector) -> list[dict]:
     return tags
 
 
+def prepare_detector_for_deletion(detector: Detector) -> None:
+    """Umgeht einen Absturz beim Löschen des Detectors.
+
+    Detector.__del__ gibt erst die Tag-Familien frei und ruft danach apriltag_detector_destroy
+    auf, das dieselben Familien noch einmal anfasst. Ob das abstürzt, hängt davon ab, ob der
+    freigegebene Speicher schon neu belegt. Nach dieser Funktion kennt der Detector keine Familien
+    mehr, das Löschen ist dann sicher. Danach kann er keine Tags mehr erkennen.
+    """
+    detector.libc.apriltag_detector_clear_families(detector.tag_detector_ptr)
+
+
 def merge_frames(tags_per_frame: list[list[dict]]) -> list[dict]:
     """Erkennungen mehrerer Frames zusammenfassen. Ein Tag zählt, wenn er in mindestens der
     Hälfte der Frames an derselben Stelle gefunden wurde. Das hilft gegen Flackern."""
@@ -77,7 +92,10 @@ def merge_frames(tags_per_frame: list[list[dict]]) -> list[dict]:
     for tags in tags_per_frame:
         for tag in tags:
             for group in groups:
-                same_place = np.linalg.norm(group[0]["center"] - tag["center"]) < 5 * tag["px_per_mm"]
+                same_place = (
+                    np.linalg.norm(group[0]["center"] - tag["center"])
+                    < 5 * tag["px_per_mm"]
+                )
                 if group[0]["id"] == tag["id"] and same_place:
                     group.append(tag)
                     break
@@ -120,7 +138,10 @@ def calculate_piece_ends(tag: dict) -> list[np.ndarray]:
         to_center = tag["up"] * CURVE_RADIUS_MM * px_per_mm
         curve_center = tag["center"] + to_center
         # Das Tag sitzt in der Mitte des 90°-Bogens, die Enden liegen 45° davor und dahinter
-        return [curve_center - rotate(to_center, 45), curve_center - rotate(to_center, -45)]
+        return [
+            curve_center - rotate(to_center, 45),
+            curve_center - rotate(to_center, -45),
+        ]
     half_length = tag["up"] * PARTS[tag["id"]][1] / 2 * px_per_mm
     return [tag["center"] - half_length, tag["center"] + half_length]
 
@@ -129,9 +150,13 @@ def build_tag_list(tags: list[dict]) -> tuple[list[str], list[dict]]:
     """Tags in Fahrtrichtung ordnen. Gibt (tag_list, geordnete Tags) zurück, tag_list wie oben beschrieben."""
     starts = [tag for tag in tags if tag["id"] == START_ID]
     if len(starts) != 1:
-        raise TrackError(f"{len(starts)} Start-Tags (ID {START_ID}) gefunden, erwartet genau 1.")
+        raise TrackError(
+            f"{len(starts)} Start-Tags (ID {START_ID}) gefunden, erwartet genau 1."
+        )
     start = starts[0]
-    px_per_mm = float(np.median([tag["px_per_mm"] for tag in tags]))  # nur um Lücken in mm anzugeben
+    px_per_mm = float(
+        np.median([tag["px_per_mm"] for tag in tags])
+    )  # nur um Lücken in mm anzugeben
     start_back, exit_point = calculate_piece_ends(start)
     ordered, turns = [start], [None]
     rest = [tag for tag in tags if tag is not start]
@@ -144,7 +169,9 @@ def build_tag_list(tags: list[dict]) -> tuple[list[str], list[dict]]:
             for end_index, end in enumerate(calculate_piece_ends(tag))
         ]
         gap_px, best_tag, end_index = (
-            min(candidates, key=lambda candidate: candidate[0]) if candidates else (np.inf, None, 0)
+            min(candidates, key=lambda candidate: candidate[0])
+            if candidates
+            else (np.inf, None, 0)
         )
         closing_gap_px = np.linalg.norm(start_back - exit_point)
         if closing_gap_px <= gap_px:  # das nächste Ende ist das hintere Ende des Starts
@@ -165,14 +192,18 @@ def build_tag_list(tags: list[dict]) -> tuple[list[str], list[dict]]:
         if best_tag["id"] == CURVE_ID:
             # Liegt der Kurvenmittelpunkt rechts der Fahrtrichtung -> Rechtskurve (Bild-y zeigt nach unten)
             direction = exit_point - entry_point
-            cross_product = direction[0] * best_tag["up"][1] - direction[1] * best_tag["up"][0]
+            cross_product = (
+                direction[0] * best_tag["up"][1] - direction[1] * best_tag["up"][0]
+            )
             turn = "R" if cross_product > 0 else "L"
         ordered.append(best_tag)
         turns.append(turn)
         rest = [tag for tag in rest if tag is not best_tag]
 
     if rest:
-        print(f"[WARNUNG] {len(rest)} Tag(s) gehören nicht zur Runde, IDs {[tag['id'] for tag in rest]}")
+        print(
+            f"[WARNUNG] {len(rest)} Tag(s) gehören nicht zur Runde, IDs {[tag['id'] for tag in rest]}"
+        )
     if abs(turns.count("R") - turns.count("L")) != 4:
         print(
             f"[WARNUNG] Rechts - Links = {turns.count('R') - turns.count('L')}, erwartet ±4. "
@@ -197,17 +228,32 @@ def detect_track(frames: list[np.ndarray]) -> tuple[list[str], tuple[float, floa
     Wirft TrackError, wenn sich die Strecke nicht eindeutig zusammensetzen lässt.
     """
     detector = Detector(
-        families="tag36h11", nthreads=4, quad_decimate=1.0, refine_edges=1, decode_sharpening=0.25
+        families="tag36h11",
+        nthreads=4,
+        quad_decimate=1.0,
+        refine_edges=1,
+        decode_sharpening=0.25,
     )
-    tags = merge_frames(
-        [detect_tags(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), detector) for frame in frames]
-    )
+    try:
+        tags = merge_frames(
+            [
+                detect_tags(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), detector)
+                for frame in frames
+            ]
+        )
+    finally:
+        prepare_detector_for_deletion(detector)
     counts = {part_id: sum(tag["id"] == part_id for tag in tags) for part_id in PARTS}
-    print(f"[strecke] {len(tags)} Tags erkannt: " + ", ".join(f"{PARTS[part_id][0]} {count}" for part_id, count in counts.items()))
+    print(
+        f"[strecke] {len(tags)} Tags erkannt: "
+        + ", ".join(f"{PARTS[part_id][0]} {count}" for part_id, count in counts.items())
+    )
     if tags:
         cell_px = np.median([tag["px_per_mm"] for tag in tags]) * TAG_BLACK_MM / 8
         if cell_px < 3:
-            print(f"[WARNUNG] nur {cell_px:.1f} px pro Tag-Zelle, unter 3 px wird die Erkennung unzuverlässig")
+            print(
+                f"[WARNUNG] nur {cell_px:.1f} px pro Tag-Zelle, unter 3 px wird die Erkennung unzuverlässig"
+            )
 
     tag_list, ordered = build_tag_list(tags)
     start_back, _ = calculate_piece_ends(ordered[0])
