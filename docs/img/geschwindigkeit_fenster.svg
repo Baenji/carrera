@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="225" viewBox="0 0 640 225" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="pfeil-blau" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0072b2"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="640" height="225" rx="12" fill="#ffffff"/>
+  <rect x="283" y="34" width="210" height="32" rx="8" fill="#cfe5f7" stroke="#0072b2" stroke-width="1.5"/>
+  <line x1="108" y1="50" x2="478" y2="50" stroke="#ccc" stroke-width="1.5"/>
+  <text x="20" y="55" fill="#222">jetzt</text>
+  <circle cx="118" cy="50" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="154" cy="50" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="190" cy="50" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="226" cy="50" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="262" cy="50" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="298" cy="50" r="6" fill="#1f6fd1"/>
+  <circle cx="334" cy="50" r="6" fill="#1f6fd1"/>
+  <circle cx="370" cy="50" r="6" fill="#1f6fd1"/>
+  <circle cx="406" cy="50" r="6" fill="#1f6fd1"/>
+  <circle cx="442" cy="50" r="6" fill="#1f6fd1"/>
+  <circle cx="478" cy="50" r="6" fill="#1f6fd1"/>
+  <rect x="319" y="104" width="210" height="32" rx="8" fill="#cfe5f7" stroke="#0072b2" stroke-width="1.5"/>
+  <line x1="108" y1="120" x2="514" y2="120" stroke="#ccc" stroke-width="1.5"/>
+  <text x="20" y="125" fill="#222">+17 ms</text>
+  <circle cx="118" cy="120" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="154" cy="120" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="190" cy="120" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="226" cy="120" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="262" cy="120" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="298" cy="120" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="334" cy="120" r="6" fill="#1f6fd1"/>
+  <circle cx="370" cy="120" r="6" fill="#1f6fd1"/>
+  <circle cx="406" cy="120" r="6" fill="#1f6fd1"/>
+  <circle cx="442" cy="120" r="6" fill="#1f6fd1"/>
+  <circle cx="478" cy="120" r="6" fill="#1f6fd1"/>
+  <circle cx="514" cy="120" r="6" fill="#1f6fd1"/>
+  <rect x="355" y="174" width="210" height="32" rx="8" fill="#cfe5f7" stroke="#0072b2" stroke-width="1.5"/>
+  <line x1="108" y1="190" x2="550" y2="190" stroke="#ccc" stroke-width="1.5"/>
+  <text x="20" y="195" fill="#222">+33 ms</text>
+  <circle cx="118" cy="190" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="154" cy="190" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="190" cy="190" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="226" cy="190" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="262" cy="190" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="298" cy="190" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="334" cy="190" r="5" fill="#ffffff" stroke="#999" stroke-width="1.5"/>
+  <circle cx="370" cy="190" r="6" fill="#1f6fd1"/>
+  <circle cx="406" cy="190" r="6" fill="#1f6fd1"/>
+  <circle cx="442" cy="190" r="6" fill="#1f6fd1"/>
+  <circle cx="478" cy="190" r="6" fill="#1f6fd1"/>
+  <circle cx="514" cy="190" r="6" fill="#1f6fd1"/>
+  <circle cx="550" cy="190" r="6" fill="#1f6fd1"/>
+  <text x="298" y="82" fill="#0072b2" text-anchor="middle" font-size="13">älteste</text>
+  <text x="478" y="82" fill="#0072b2" text-anchor="middle" font-size="13">neueste</text>
+  <text x="298" y="152" fill="#777" text-anchor="middle" font-size="13">fällt raus</text>
+  <text x="514" y="152" fill="#0072b2" text-anchor="middle" font-size="13">neu</text>
+  <line x1="590" y1="40" x2="590" y2="196" stroke="#0072b2" stroke-width="2" marker-end="url(#pfeil-blau)"/>
+</svg>

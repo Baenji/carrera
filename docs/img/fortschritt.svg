@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="310" viewBox="0 0 640 310" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect x="0" y="0" width="640" height="310" rx="12" fill="#ffffff"/>
+
+  <!-- ganzes Polygon: P0 bis P3 wie im Beispiel, der Rest der Runde schließt es -->
+  <polygon points="60,150 220,270 420,270 580,150 600,80 540,24 100,24 40,80" fill="none" stroke="#bbb" stroke-width="2.5"/>
+  <g fill="#999">
+    <circle cx="600" cy="80" r="3.5"/><circle cx="540" cy="24" r="3.5"/>
+    <circle cx="100" cy="24" r="3.5"/><circle cx="40" cy="80" r="3.5"/>
+  </g>
+  <g fill="#222">
+    <circle cx="420" cy="270" r="4"/><circle cx="580" cy="150" r="4"/>
+  </g>
+
+  <!-- Weg s bis zum Fußpunkt -->
+  <polyline points="60,150 220,270 300,270" fill="none" stroke="#1f6fd1" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="220" cy="270" r="4" fill="#222"/>
+  <g fill="#1f4f9a" text-anchor="middle">
+    <text x="152" y="202">10</text>
+    <text x="260" y="260" font-size="13">0,4 · 10</text>
+  </g>
+
+  <!-- Position und Lot -->
+  <line x1="300" y1="210" x2="300" y2="270" stroke="#d95926" stroke-width="2" stroke-dasharray="5 4"/>
+  <polyline points="300,260 310,260 310,270" fill="none" stroke="#d95926" stroke-width="1.5"/>
+  <circle cx="300" cy="210" r="7" fill="#d95926"/>
+  <text x="300" y="194" fill="#b0441a" text-anchor="middle">Position (12, 3)</text>
+  <circle cx="300" cy="270" r="7" fill="#c026d3" stroke="#6b0f75" stroke-width="1.5"/>
+  <text x="316" y="264" fill="#8a1a99" font-size="13">Fußpunkt</text>
+
+  <!-- erster Punkt -->
+  <circle cx="60" cy="150" r="6" fill="#495057"/>
+
+  <!-- Beschriftung der Punkte -->
+  <g fill="#222">
+    <text x="72" y="146">P0 (0 %)</text>
+    <text x="220" y="296" text-anchor="middle">P1</text>
+    <text x="420" y="296" text-anchor="middle">P2</text>
+    <text x="592" y="160">P3</text>
+  </g>
+
+</svg>

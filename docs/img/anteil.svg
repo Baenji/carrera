@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="270" viewBox="0 0 420 270" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="pfeil-grau" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+    <marker id="pfeil-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d95926"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="420" height="270" rx="12" fill="#ffffff"/>
+
+  <!-- Abschnitt P1 -> P2 als Vektor v -->
+  <line x1="60" y1="200" x2="354" y2="200" stroke="#555" stroke-width="2.5" marker-end="url(#pfeil-grau)"/>
+  <text x="318" y="192" fill="#333">v</text>
+
+  <!-- Schatten von w auf v -->
+  <line x1="60" y1="200" x2="180" y2="200" stroke="#1f6fd1" stroke-width="5"/>
+  <text x="120" y="192" fill="#1f4f9a" text-anchor="middle" font-size="12">Schatten</text>
+
+  <!-- Vektor w von P1 zur Position -->
+  <line x1="60" y1="200" x2="173.6" y2="114.8" stroke="#d95926" stroke-width="2" marker-end="url(#pfeil-orange)"/>
+  <text x="104" y="146" fill="#b0441a">w</text>
+
+  <!-- Lot -->
+  <line x1="180" y1="118" x2="180" y2="194" stroke="#d95926" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <polyline points="180,188 192,188 192,200" fill="none" stroke="#d95926" stroke-width="1.5"/>
+
+  <circle cx="60" cy="200" r="5" fill="#222"/>
+  <circle cx="360" cy="200" r="5" fill="#222"/>
+  <circle cx="180" cy="200" r="6" fill="#c026d3" stroke="#6b0f75" stroke-width="1.5"/>
+  <circle cx="180" cy="110" r="7" fill="#d95926"/>
+  <text x="194" y="115" fill="#b0441a">Position (12, 3)</text>
+
+  <g fill="#222" text-anchor="middle">
+    <text x="60" y="226">P1</text>
+    <text x="180" y="226">Fußpunkt</text>
+    <text x="360" y="226">P2</text>
+  </g>
+  <g fill="#555" text-anchor="middle" font-size="13">
+    <text x="60" y="246">Anteil 0</text>
+    <text x="180" y="246">Anteil 0,4</text>
+    <text x="360" y="246">Anteil 1</text>
+  </g>
+
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect x="0" y="0" width="640" height="250" rx="12" fill="#ffffff"/>
+
+  <!-- Polygon geht vor P0 und nach P3 weiter -->
+  <line x1="60" y1="60" x2="46" y2="12" stroke="#ccc" stroke-width="2" stroke-dasharray="3 4"/>
+  <line x1="580" y1="60" x2="594" y2="12" stroke="#ccc" stroke-width="2" stroke-dasharray="3 4"/>
+
+  <!-- Abschnitte: P0 -> P1 und P2 -> P3 grau, Gewinner P1 -> P2 blau -->
+  <line x1="60" y1="60" x2="220" y2="180" stroke="#999" stroke-width="3"/>
+  <line x1="420" y1="180" x2="580" y2="60" stroke="#999" stroke-width="3"/>
+  <line x1="220" y1="180" x2="420" y2="180" stroke="#1f6fd1" stroke-width="5"/>
+
+  <!-- Verbindung Position zu Fußpunkt: Verlierer grau, Gewinner orange -->
+  <line x1="300" y1="120" x2="220" y2="180" stroke="#999" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <line x1="300" y1="120" x2="420" y2="180" stroke="#999" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <line x1="300" y1="120" x2="300" y2="180" stroke="#d95926" stroke-width="2" stroke-dasharray="5 4"/>
+  <polyline points="300,170 310,170 310,180" fill="none" stroke="#d95926" stroke-width="1.5"/>
+
+  <!-- Eckpunkte -->
+  <g fill="#222">
+    <circle cx="60" cy="60" r="5"/><circle cx="580" cy="60" r="5"/>
+  </g>
+
+  <!-- Fußpunkte: Verlierer hohl grau, Gewinner magenta -->
+  <circle cx="220" cy="180" r="7" fill="#ffffff" stroke="#777" stroke-width="2"/>
+  <circle cx="420" cy="180" r="7" fill="#ffffff" stroke="#777" stroke-width="2"/>
+  <circle cx="300" cy="180" r="7" fill="#c026d3" stroke="#6b0f75" stroke-width="1.5"/>
+
+  <!-- Position -->
+  <circle cx="300" cy="120" r="7" fill="#d95926"/>
+  <text x="300" y="104" fill="#b0441a" text-anchor="middle">Position (12, 3)</text>
+
+  <!-- Abstände -->
+  <g font-size="16">
+    <text x="250" y="144" fill="#666" text-anchor="end">5</text>
+    <text x="308" y="158" fill="#b0441a">3</text>
+    <text x="366" y="142" fill="#666">6,7</text>
+  </g>
+
+  <!-- Eckpunkte beschriften -->
+  <g fill="#222">
+    <text x="72" y="56">P0 (0, 0)</text>
+    <text x="568" y="56" text-anchor="end">P3 (26, 0)</text>
+    <text x="212" y="206" text-anchor="end">P1 (8, 6)</text>
+    <text x="428" y="206">P2 (18, 6)</text>
+  </g>
+
+  <!-- Fußpunkte beschriften -->
+  <g font-size="13">
+    <text x="212" y="226" fill="#666" text-anchor="end">Fußpunkt P0 → P1</text>
+    <text x="300" y="206" fill="#8a1a99" text-anchor="middle">Fußpunkt P1 → P2</text>
+    <text x="428" y="226" fill="#666">Fußpunkt P2 → P3</text>
+  </g>
+</svg>
