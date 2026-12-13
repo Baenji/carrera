@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="290" viewBox="0 0 640 290" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" font-family="Helvetica, Arial, sans-serif" font-size="14">
   <defs>
     <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
     </marker>
   </defs>
-  <rect x="0" y="0" width="640" height="290" rx="12" fill="#ffffff"/>
+  <rect x="0" y="0" width="640" height="250" rx="12" fill="#ffffff"/>
 
   <!-- Achsen oben: Throttle über der Zeit -->
   <line x1="70" y1="150" x2="610" y2="150" stroke="#444" stroke-width="1.5" marker-end="url(#pfeil)"/>
@@ -17,9 +17,8 @@
   <line x1="170" y1="110" x2="430" y2="110" stroke="#0072b2" stroke-width="3"/>
   <line x1="430" y1="110" x2="430" y2="70" stroke="#999" stroke-width="2"/>
   <line x1="430" y1="70" x2="600" y2="70" stroke="#e69f00" stroke-width="3"/>
-  <text x="178" y="100" fill="#0072b2">A setzt 40</text>
-  <text x="438" y="60" fill="#a35f00">B setzt 60</text>
-  <text x="300" y="134" fill="#666" font-size="13" text-anchor="middle">der Arduino hält 40, bis B kommt</text>
+  <text x="178" y="100" fill="#0072b2">40</text>
+  <text x="438" y="60" fill="#a35f00">60</text>
 
   <!-- Snapshots A und B -->
   <line x1="170" y1="146" x2="170" y2="154" stroke="#444" stroke-width="1.5"/>
@@ -55,7 +54,4 @@
     <circle cx="378" cy="230" r="6"/>
     <circle cx="404" cy="230" r="6"/>
   </g>
-  <text x="80" y="264" fill="#666" font-size="13">Polygonpunkte</text>
-  <text x="287" y="264" fill="#0072b2" text-anchor="middle">bekommen den Throttle von A</text>
-  <text x="508" y="264" fill="#666" font-size="13" text-anchor="middle">noch offen</text>
 </svg>

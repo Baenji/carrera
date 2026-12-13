@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="170" viewBox="0 0 640 170" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="pfeil-grau" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#495057"/>
+    </marker>
+    <marker id="pfeil-violett" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a1a99"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="640" height="170" rx="12" fill="#ffffff"/>
+
+  <!-- Schritte im Rollout-Puffer -->
+  <g stroke-width="2">
+    <rect x="20" y="86" width="68" height="44" rx="6" fill="#cfe5f7" stroke="#0072b2"/>
+    <rect x="94" y="86" width="68" height="44" rx="6" fill="#cfe5f7" stroke="#0072b2"/>
+    <rect x="168" y="86" width="68" height="44" rx="6" fill="#cfe5f7" stroke="#0072b2"/>
+    <rect x="242" y="86" width="68" height="44" rx="6" fill="#fde2b0" stroke="#b36b00"/>
+    <rect x="316" y="86" width="68" height="44" rx="6" fill="#dee2e6" stroke="#495057" stroke-dasharray="5 4"/>
+    <rect x="390" y="86" width="68" height="44" rx="6" fill="#dee2e6" stroke="#495057" stroke-dasharray="5 4"/>
+    <rect x="464" y="86" width="68" height="44" rx="6" fill="#dee2e6" stroke="#495057" stroke-dasharray="5 4"/>
+    <rect x="538" y="86" width="68" height="44" rx="6" fill="#cfe5f7" stroke="#0072b2"/>
+  </g>
+  <g fill="#222" text-anchor="middle">
+    <text x="54" y="113">1</text>
+    <text x="128" y="113">2</text>
+    <text x="202" y="113">3</text>
+    <text x="276" y="113" fill="#8a4f00">4: -10</text>
+    <text x="350" y="113">5</text>
+    <text x="424" y="113">6</text>
+    <text x="498" y="113">7</text>
+    <text x="572" y="113">neu</text>
+  </g>
+
+  <!-- Crash-Zeitpunkt und Rückblick -->
+  <line x1="387" y1="44" x2="387" y2="140" stroke="#d95926" stroke-width="2.5"/>
+  <text x="387" y="36" fill="#b0441a" text-anchor="middle">Crash-Zeitpunkt</text>
+  <line x1="313" y1="60" x2="313" y2="140" stroke="#8a1a99" stroke-width="2" stroke-dasharray="4 3"/>
+  <line x1="383" y1="64" x2="318" y2="64" stroke="#8a1a99" stroke-width="1.5" marker-end="url(#pfeil-violett)"/>
+  <text x="350" y="78" fill="#8a1a99" text-anchor="middle" font-size="12">Rückblick</text>
+
+  <!-- Crash erkannt -->
+  <line x1="498" y1="58" x2="498" y2="84" stroke="#495057" stroke-width="2" marker-end="url(#pfeil-grau)"/>
+  <text x="498" y="50" fill="#495057" text-anchor="middle">erkannt</text>
+
+  <!-- Zeit -->
+  <line x1="20" y1="154" x2="606" y2="154" stroke="#999" stroke-width="1.5" marker-end="url(#pfeil-grau)"/>
+  <text x="20" y="148" fill="#777" font-size="12">Zeit</text>
+</svg>

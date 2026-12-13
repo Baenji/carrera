@@ -1,9 +1,9 @@
 # Crash-Erkennung
 
-- In der Simulation ist ein Crash eine Formel: zu schnell in der Kurve. Auf der echten Bahn fliegt das Auto einfach ab, und wir müssen das im Kamerabild erkennen.
-- Gebraucht wird das fürs [Training auf der echten Bahn](Training_echte_Bahn.md): Das Env vergibt bei einem Crash die Strafe und beendet die Episode. Beim normalen Fahren hält die Steuerung nach einem Crash an, und die [GUI](GUI.md) zeigt, wo er war.
-- Am wichtigsten ist ein genauer Crash-Zeitpunkt. Nur dann landet die Strafe beim Training auf der Aktion, die den Crash verursacht hat.
-- Der Code steht in `src/crash_detection.py` (Klasse `CrashDetector`). Aufgerufen wird er in `src/control.py` in `publish()`, einmal pro Kamerabild.
+- In der Simulation ist ein Crash eine Formel: zu schnell in der Kurve. Auf der echten Bahn fliegt das Auto einfach ab, und das muss im Kamerabild erkannt werden.
+- Gebraucht wird das fürs [Training auf der echten Bahn](Training_echte_Bahn.md): Bei einem Crash gibt es eine Strafe, und die Episode endet. Beim normalen Fahren hält die Steuerung an, und die [GUI](GUI.md) zeigt, wo der Crash war.
+- Am wichtigsten ist ein genauer Crash-Zeitpunkt. Nur dann landet die Strafe auf der Aktion, die den Crash verursacht hat.
+- Code: `src/crash_detection.py` (Klasse `CrashDetector`), aufgerufen in `control.py` in `publish()`, einmal pro Kamerabild.
 
 <!-- Screenshot der GUI mit Crash-Punkt hier einfügen -->
 
@@ -38,57 +38,59 @@ flowchart TD
     class S,K,N ende
 ```
 
+### Wann geprüft wird
+
+- Nur wenn das Modell fährt (Befehl `drive`) oder eine Trainingsepisode läuft.
+- Nicht beim Einrichten, beim Fahren zum Start oder beim Zuschauen. Wird das Auto dort von Hand umgesetzt, ist das kein Fehler des Modells.
+- Jeder neue Befehl und jede neue Trainingsepisode beginnt ohne Crash (`reset()`).
+
 ### Drei Regeln
 
-- Jede Regel liest nur Werte aus dem fertigen Snapshot. Die Crash-Erkennung braucht deshalb weder Kamera noch Modell und lässt sich allein testen.
-- Die Regeln werden der Reihe nach geprüft, die erste, die anschlägt, gibt den Grund vor.
-- Ist ein Crash erkannt, prüft keine Regel mehr, bis `reset()` kommt. Mehr als ein Crash pro Episode wird nicht gebraucht.
+![Die drei Regeln](img/crash_regeln.svg)
 
-| Regel | schlägt an, wenn | typischer Fall | Crash erkannt |
-| --- | --- | --- | --- |
-| not_detected | das Auto länger als 0,5 s nicht erkannt ist | Auto abgeflogen, der blaue Punkt ist nicht mehr zu sehen | letztes Bild, in dem das Auto noch erkannt war |
-| off_lane | das Auto zu weit von der Spur weg ist | Auto rutscht neben die Spur und bleibt dort liegen | erstes Bild, in dem es zu weit weg ist |
-| no_reaction | das Gas reicht zum Fahren, aber das Auto länger als 0,5 s steht | Auto hängt quer auf der Spur fest | erstes Bild, in dem es trotz Gas steht |
+- Grau die Spur, orange das Auto. Bei not_detected ist es nicht mehr zu sehen.
 
-- not_detected
-  - Kurze Aussetzer des Trackings kommen auch beim normalen Fahren vor. Deshalb erst nach einer Wartezeit, die länger ist als diese Aussetzer.
-  - So wird „Auto nicht erkannt“ nie zu einer falschen Position, sondern nach kurzer Zeit zu einem Crash.
-- off_lane
-  - Der Abstand zur Spur ist die Länge des Lots von der Position auf das Spur-Polygon. Ihn rechnet die Perception neu mit aus (`calculate_distance_to_lane_px` in `track_map.py`).
-- no_reaction
-  - Der einzige Fall, in dem das Auto noch auf der Spur und erkannt ist. Ohne diese Regel würde das Training ewig auf ein stehendes Auto Gas geben.
-  - Die Wartezeit ist länger als die Latenz plus Anfahren, sonst wäre jeder Start aus dem Stand ein Crash.
+| Regel | typischer Fall | Crash-Zeitpunkt |
+| --- | --- | --- |
+| not_detected | Auto abgeflogen, der blaue Punkt ist weg | letztes Bild mit erkanntem Auto |
+| off_lane | Auto liegt neben der Spur | erstes Bild, in dem es zu weit weg ist |
+| no_reaction | Auto hängt quer auf der Spur fest | erstes Bild, in dem es trotz Gas steht |
+
+- Jede Regel liest nur Werte aus dem fertigen Snapshot. Kamera und Modell braucht die Crash-Erkennung nicht, sie lässt sich allein testen.
+- Geprüft wird der Reihe nach, die erste Regel, die anschlägt, gibt den Grund vor. Danach prüft keine Regel mehr, bis `reset()` kommt.
+- not_detected wartet 0,5 s, weil kurze Aussetzer des Trackings auch beim normalen Fahren vorkommen. „Nicht erkannt“ wird so nie zu einer falschen Position, sondern nach kurzer Zeit zu einem Crash.
+- off_lane nutzt den Abstand zur Spur, also die Länge des Lots aufs Spur-Polygon (siehe [Spur](Perception_Spur.md#position-auf-der-spur)). 30 px, weil die andere Spur etwa 40 px entfernt ist.
+- no_reaction ist der einzige Fall, in dem das Auto noch erkannt und auf der Spur ist. Die 0,5 s Wartezeit sind länger als Latenz (etwa 110 ms) plus Anfahren, sonst wäre jeder Start aus dem Stand ein Crash.
 
 ### Crash-Zeitpunkt
 
-- Jede Regel schlägt erst einige Zeit nach dem Crash an, not_detected und no_reaction zum Beispiel erst nach ihrer Wartezeit von 0,5 s.
-- Für die Strafe zählt aber, wann der Crash passiert ist. Deshalb merkt sich jede Regel das erste auffällige Bild (siehe Tabelle oben) und gibt dessen Zeit und Position weiter, nicht die des Bildes, in dem sie anschlägt.
-- Die Aktion, die den Crash verursacht hat, liegt noch etwas früher. Diesen Rückblick rechnet erst das Training dazu, denn nur dort wird er gebraucht, siehe [Training auf der echten Bahn](Training_echte_Bahn.md).
+![Crash-Zeitpunkt am Beispiel not_detected](img/crash_zeitpunkt.svg)
+
+- Beispiel not_detected: Die Regel schlägt nach 0,5 s ohne Auto an. Der Crash-Zeitpunkt ist das letzte Bild mit Auto, die Strafe im Training liegt noch 50 ms davor.
+- Eine Regel schlägt erst nach ihrer Wartezeit an. Für die Strafe zählt aber, wann der Crash passiert ist.
+- Jede Regel merkt sich deshalb das erste auffällige Bild und gibt dessen Zeit und Position weiter, nicht die des Bildes, in dem sie anschlägt.
+- Die Aktion, die den Crash verursacht hat, liegt noch etwas davor. Diesen Rückblick zieht erst das Training ab, denn nur dort wird er gebraucht (siehe [Crash-Strafe zurückverlegen](Training_echte_Bahn.md#crash-strafe-zurückverlegen)).
 
 ### Crash im Snapshot
 
-- Der Crash kommt als `snapshot.crash` in den Snapshot, mit
-  - `time_seconds`: Crash-Zeitpunkt, auf derselben Uhr wie die Snapshots,
-  - `position_px`: Position des Autos in diesem Bild,
-  - `reason`: welche Regel angeschlagen hat.
-- Er steht in jedem folgenden Snapshot, bis `reset()` kommt.
-- Was damit passiert:
-  - Fahren (`drive`): Die Steuerung hält an, als hätte jemand ■ gedrückt, und die Statusleiste meldet den Grund.
-  - Training: Das Env vergibt die Strafe auf den Schritt kurz vor dem Crash-Zeitpunkt und beendet die Episode.
-  - GUI: großer roter Crash-Punkt an `position_px` und der Statuswert `crash`.
+- `snapshot.crash` mit `time_seconds` (Crash-Zeitpunkt), `position_px` und `reason` (welche Regel).
+- Bleibt in jedem folgenden Snapshot stehen, bis `reset()` kommt.
+- Fahren: Die Steuerung hält an wie bei ■, die Statusleiste nennt den Grund.
+- Training: Strafe auf den Schritt vor dem Crash, Episode endet.
+- GUI: großer roter Crash-Punkt an `position_px`.
 
 ### Stellschrauben
 
-Alle in `src/crash_detection.py`.
+Alle in `src/crash_detection.py`, an der Bahn ausprobiert.
 
 | Parameter | Standard | Wirkung |
 | --- | --- | --- |
-| `NOT_DETECTED_SECONDS` | 0,5 s | so lange darf das Auto unerkannt sein, länger als die üblichen Aussetzer des Trackings |
-| `MAX_DISTANCE_TO_LANE_PX` | 30 px | größter Abstand zur Spur, die andere Spur ist bei 720p etwa 40 px entfernt |
-| `MIN_THROTTLE` | 25 | ab diesem Gas fährt das Auto sicher los, darunter prüft no_reaction nicht |
-| `MIN_SPEED_MM_PER_S` | 100 mm/s | langsamer gilt bei no_reaction als stehend |
+| `NOT_DETECTED_SECONDS` | 0,5 s | so lange darf das Auto unerkannt sein |
+| `MAX_DISTANCE_TO_LANE_PX` | 30 px | größter Abstand zur Spur |
+| `MIN_THROTTLE` | 25 | ab diesem Gas fährt das Auto sicher los |
+| `MIN_SPEED_MM_PER_S` | 100 mm/s | langsamer gilt als stehend |
 | `NO_REACTION_SECONDS` | 0,5 s | so lange darf das Auto trotz Gas stehen |
 
-## Grenzen und offene Punkte
+## Grenzen
 
 - `MAX_DISTANCE_TO_LANE_PX` ist in Pixeln und passt nur zur aktuellen Auflösung und Kamerahöhe.

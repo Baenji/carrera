@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect x="0" y="0" width="640" height="320" rx="12" fill="#ffffff"/>
+
+  <!-- Startteil mit AprilTag (beide Spuren), liegt über der Spur des Polygons -->
+  <rect x="300" y="56" width="80" height="48" fill="#e9ecef" stroke="#868e96" stroke-width="1.5"/>
+  <rect x="335" y="75" width="10" height="10" fill="#222"/>
+  <text x="340" y="46" fill="#222" text-anchor="middle">Startteil</text>
+
+  <!-- ganzes Polygon (geschlossen) -->
+  <polygon points="60,220 120,140 260,100 420,100 560,140 600,220 540,280 120,280" fill="none" stroke="#999" stroke-width="2"/>
+  <g fill="#999">
+    <circle cx="120" cy="140" r="3.5"/><circle cx="260" cy="100" r="3.5"/><circle cx="420" cy="100" r="3.5"/>
+    <circle cx="560" cy="140" r="3.5"/><circle cx="600" cy="220" r="3.5"/><circle cx="540" cy="280" r="3.5"/>
+    <circle cx="120" cy="280" r="3.5"/>
+  </g>
+
+  <!-- Anteil der Runde vom ersten Polygonpunkt bis zum Nullpunkt -->
+  <polyline points="60,220 120,140 260,100 300,100" fill="none" stroke="#1f6fd1" stroke-width="5" stroke-linejoin="round"/>
+  <text x="150" y="112" fill="#1f4f9a">Nullpunkt</text>
+
+  <!-- erster Punkt des Polygons -->
+  <circle cx="60" cy="220" r="6" fill="#495057"/>
+  <text x="76" y="226" fill="#222">erster Punkt</text>
+
+  <!-- Anfang des Startteils und Lot aufs Polygon -->
+  <line x1="300" y1="80" x2="300" y2="100" stroke="#d95926" stroke-width="2" stroke-dasharray="4 3"/>
+  <circle cx="300" cy="80" r="6" fill="#ffffff" stroke="#d95926" stroke-width="2.5"/>
+  <text x="292" y="76" fill="#b0441a" text-anchor="end">Startlinie</text>
+  <circle cx="300" cy="100" r="8" fill="#f2c200" stroke="#7a6200" stroke-width="1.5"/>
+
+
+  <!-- Fahrtrichtung -->
+  <text x="330" y="304" fill="#555" text-anchor="middle">← Fahrtrichtung</text>
+</svg>
