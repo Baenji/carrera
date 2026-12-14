@@ -22,9 +22,6 @@ Training auf der echten Bahn (Befehl train, siehe real_training/): PPO läuft in
 Thread, das Env dort holt pro Schritt mit step_training() den Snapshot des nächsten Kamerabilds.
 Der Worker liest weiter als Einziger Kamera und Arduino und reicht Snapshot und Throttle über zwei
 Queues hin und her.
-
-Hardware-Test ohne Kamera (das Auto fährt stufenweise schneller), aus dem Ordner src/ starten:
-  python control.py
 """
 
 from __future__ import annotations
@@ -427,21 +424,3 @@ class Controller:
                 self.set_throttle(0)
             if self.new_command_waiting():
                 return
-
-
-def test_throttle_steps() -> None:
-    """Hardware-Test: Das Auto fährt stufenweise schneller."""
-    try:
-        arduino.connect()
-        for throttle in range(10, 50, 10):
-            print(f"throttle = {throttle}")
-            arduino.set_throttle(throttle)
-            time.sleep(2)
-    except KeyboardInterrupt:
-        print()
-    finally:
-        arduino.close()
-
-
-if __name__ == "__main__":
-    test_throttle_steps()
