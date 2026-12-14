@@ -4,7 +4,7 @@ Nach jeder Runde wird die Zeit ausgegeben, bei Strg+C Mittel und beste Runde. Ge
 ersten Überfahrt der Startlinie, die angefangene erste Runde zählt nicht.
 
 Nutzt die Module aus src/ (Wahrnehmung, State, Arduino, Modell aus control.py).
-Voraussetzung: Strecke eingerichtet (src/main.py, Befehl e). Start vom Repo-Ordner aus:
+Voraussetzung: Strecke eingerichtet (GUI, Knopf Rescan). Start vom Repo-Ordner aus:
   python experiments/lap_times/measure_lap_times.py
 """
 

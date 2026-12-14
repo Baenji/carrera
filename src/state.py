@@ -14,7 +14,7 @@ Anfang des Startteils, wie in der Wahrnehmung (perception) und der tag_list.
 Simulation:  calculate_state(tag_list, lane, position_mm, speed_mm_per_s)
 Echtbetrieb: for snapshot in generate_states(perception): ...   (State steht in snapshot.state)
 
-Test ohne Steuerung (Auto mit dem Handregler fahren, Strecke vorher mit perception einrichten),
+Test ohne Steuerung (Auto mit dem Handregler fahren, Strecke vorher in der GUI einrichten),
 aus dem Ordner src/ starten:
   python -m state
 """

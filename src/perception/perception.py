@@ -1,6 +1,7 @@
 """Wahrnehmung: Strecke einrichten und pro Kamerabild einen Snapshot mit Position und Geschwindigkeit liefern.
 
-Einrichten, einmal pro Aufbau (Ergebnis landet in track_map.json und wird beim Start geladen):
+Einrichten, einmal pro Aufbau (Ergebnis landet in track_map.json und wird beim Start geladen).
+Beides ruft die Steuerung auf (control.py, Knopf Rescan in der GUI):
   detect_track(lane)   AprilTags erkennen -> tag_list und Anfang des Startteils. Das Auto steht.
   record_lap()         Das Auto fährt eine langsame Runde -> Polygon der Spur und Nullpunkt.
                        Liefert dabei pro Bild einen Snapshot, damit der Aufrufer mitschauen und
@@ -18,15 +19,10 @@ Sprünge ergeben. Wird das Auto länger nicht erkannt, gibt es keine Geschwindig
 erfundenen.
 
 Spur, Kamera und Auflösung stehen in config.py.
-
-Test ohne Steuerung (Auto mit dem Handregler fahren), aus dem Ordner src/ starten:
-  python -m perception.perception --einrichten   # Strecke neu einrichten, dann messen
-  python -m perception.perception                # gespeicherte Strecke laden, messen
 """
 
 from __future__ import annotations
 
-import argparse
 import time
 from collections import deque
 from typing import Iterator
@@ -172,44 +168,3 @@ class Perception:
 
     def close(self) -> None:
         self.camera.release()
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    parser.add_argument(
-        "--einrichten",
-        action="store_true",
-        help="Strecke neu einrichten, das Auto fährt auf der Spur aus config.LANE",
-    )
-    args = parser.parse_args()
-    if not args.einrichten and not track_map.TRACK_MAP_FILE.exists():
-        parser.error("Noch keine Strecke eingerichtet, erst mit --einrichten starten.")
-
-    perception = Perception()
-    try:
-        if args.einrichten:
-            perception.detect_track(config.LANE)
-            print("[strecke] Auto jetzt langsam eine Runde fahren lassen, Strg+C bricht ab")
-            for _ in perception.record_lap():
-                pass
-        perception.get_track_layout()  # Fehler, wenn die Strecke nicht zur Spur in config.py passt
-        for snapshot in perception.generate_measurements():
-            if snapshot.position_px is None:
-                line = "nicht erkannt"
-            else:
-                speed = snapshot.speed_mm_per_s
-                speed_text = f"{speed / 1000:.2f} m/s" if speed is not None else "-"
-                line = f"Position {snapshot.position_mm:6.0f} mm   Geschwindigkeit {speed_text}"
-            print(f"\r{line:<50}", end="", flush=True)
-    except TrackError as error:
-        print(f"[FEHLER] {error}")
-    except KeyboardInterrupt:
-        print()
-    finally:
-        perception.close()
-
-
-if __name__ == "__main__":
-    main()

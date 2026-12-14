@@ -20,11 +20,6 @@ Rückblick verlegt das Training die Strafe weiter zurück (CRASH_LOOKBACK_MS in
 real_training/environment.py).
 
 Ein Crash bleibt bestehen, bis reset() aufgerufen wird.
-
-Test ohne Steuerung (Strecke vorher mit perception einrichten, Auto mit dem Handregler fahren oder
-von der Bahn nehmen), aus dem Ordner src/ starten:
-  python crash_detection.py
-Ohne Steuerung gibt es keinen Throttle, no_reaction lässt sich so nicht testen.
 """
 
 from __future__ import annotations
@@ -100,25 +95,3 @@ class CrashDetector:
         elif snapshot.speed_mm_per_s is not None:
             self.no_reaction_since_snapshot = None  # das Auto fährt
         return None
-
-
-def main() -> None:
-    # Erst hier importieren, damit das Modul auch ohne Kamera ladbar ist
-    from perception.perception import Perception
-
-    perception = Perception()
-    detector = CrashDetector()
-    try:
-        for snapshot in perception.generate_measurements():
-            detector.check(snapshot)
-            if snapshot.crash is not None:
-                print(f"Crash: {snapshot.crash.reason}")
-                detector.reset()  # weiter testen
-    except KeyboardInterrupt:
-        print()
-    finally:
-        perception.close()
-
-
-if __name__ == "__main__":
-    main()

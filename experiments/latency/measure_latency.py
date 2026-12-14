@@ -11,7 +11,7 @@ Der Wert ist eine obere Grenze: Ein paar Millisekunden davon braucht das Auto, u
 erreichen. Für die Simulation zählt aber genau diese Zeit bis zur ersten sichtbaren Reaktion.
 
 Nutzt die Module aus src/ (Wahrnehmung, Arduino). Voraussetzung: Strecke eingerichtet
-(src/main.py, Befehl e), Auto steht auf der Spur. Start vom Repo-Ordner aus:
+(GUI, Knopf Rescan), Auto steht auf der Spur. Start vom Repo-Ordner aus:
   python experiments/latency/measure_latency.py
 """
 

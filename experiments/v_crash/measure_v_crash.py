@@ -18,7 +18,7 @@ Wahrnehmung, der dem Auto um ein halbes Fenster hinterherhinkt.
 Pro Kamerabild wird eine Zeile in logs/v_crash_<Datum>.csv neben diesem Skript geschrieben, Werte roh.
 
 Nutzt die Module aus src/ (Wahrnehmung, Arduino). Voraussetzung: Strecke eingerichtet
-(src/main.py, Befehl e). Start vom Repo-Ordner aus:
+(GUI, Knopf Rescan). Start vom Repo-Ordner aus:
   python experiments/v_crash/measure_v_crash.py                              # Gas weg 600, 550, ... mm vor der Kurve
   python experiments/v_crash/measure_v_crash.py --first-cut-mm 450 --cut-step-mm 25   # feiner
 """

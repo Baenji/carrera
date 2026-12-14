@@ -16,7 +16,7 @@ Fliegt das Auto ab (länger als CRASH_SECONDS nicht erkannt), geht das Gas weg u
 Strg+C stoppt ebenfalls.
 
 Nutzt die Module aus src/ (Wahrnehmung, Arduino). Voraussetzung: Strecke eingerichtet
-(src/main.py, Befehl e). Start vom Repo-Ordner aus:
+(GUI, Knopf Rescan). Start vom Repo-Ordner aus:
   python experiments/acceleration/measure_acceleration.py
 """
 

@@ -10,7 +10,7 @@ geschrieben: Zeit, Throttle, Position und Geschwindigkeit. Nicht erkannte Bilder
 Position und Geschwindigkeit.
 
 Nutzt die Module aus src/ (Wahrnehmung, Arduino). Voraussetzung: Strecke eingerichtet
-(src/main.py, Befehl e). Start vom Repo-Ordner aus:
+(GUI, Knopf Rescan). Start vom Repo-Ordner aus:
   python experiments/lap_times/measure_constant_throttle.py
 """
 

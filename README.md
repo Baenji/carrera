@@ -106,10 +106,6 @@ bis kurz vor den Start. Unten links stehen die Messwerte, unten in der Statuslei
 Steuerung. Der Knopf am rechten Bildrand klappt eine Seitenleiste auf, dort lassen sich Spur und
 Auto-Punkt ausblenden. Fenster schließen oder `Ctrl+C` im Terminal beendet und setzt das Gas auf 0.
 
-Ohne GUI gibt es dasselbe als Terminal-Menü: `python main.py`. Befehle im Menü, jeweils mit Enter: `e` Strecke einrichten (das Auto fährt selbst eine langsame Runde),
-`s` zum Start fahren, `f` fahren, `x` Stopp, `t` Telemetrie ausgeben, `q` beenden. Die Steuerung läuft
-im Hintergrund weiter, während das Menü auf die Eingabe wartet. `Ctrl+C` beendet und setzt das Gas auf 0.
-
 Training und Auswertung der Modelle sind in `src/sim/readme.md` beschrieben.
 
 ## Strecke einrichten
@@ -117,33 +113,25 @@ Training und Auswertung der Modelle sind in `src/sim/readme.md` beschrieben.
 Einmal pro Aufbau. Erneut nötig, wenn die Kamera bewegt, die Strecke umgebaut oder in `config.py`
 die Spur oder die Auflösung geändert wurde.
 
-Mit Arduino geht das in der GUI mit `Rescan` (oder im Menü von `main.py`, Befehl `e`), das Auto fährt
-die Runde dann selbst.
-Ohne Arduino, mit dem Handregler:
-
-```bash
-python -m perception.perception --einrichten
-```
+Das geht in der GUI mit `Rescan` und braucht einen
+verbundenen Arduino, denn das Auto fährt die Runde selbst.
 
 1. Das Auto steht auf der Spur aus `config.py` und verdeckt kein Tag, keine Hände im Bild. Die Tags
-   werden erkannt, ausgegeben werden `tag_list` und Spurlänge (aktuelle Strecke, Spur rechts: etwa 4269 mm).
-2. Bei "Auto jetzt langsam eine Runde fahren lassen" mit dem Handregler eine langsame, gleichmäßige
-   Runde fahren. Ist das Auto wieder an der Stelle, an der es zuerst erkannt wurde, schließt sich die
-   Runde von selbst. `Ctrl+C` bricht ab, dann wird nichts gespeichert.
+   werden erkannt, im Terminal stehen `tag_list` und Spurlänge (aktuelle Strecke, Spur rechts: etwa 4269 mm).
+2. Das Auto fährt eine langsame Runde. Ist es wieder an der Stelle, an der es zuerst erkannt wurde,
+   schließt sich die Runde von selbst. ■ bricht ab, dann wird nichts gespeichert.
 3. Die Strecke wird in `perception/track_map.json` gespeichert. Die Datei hängt vom Kameraaufbau ab
    und ist deshalb nicht im Git.
-4. Danach zeigt das Skript laufend Position und Geschwindigkeit. Mit `Ctrl+C` beenden.
 
 ## Messen
 
 Mit eingerichteter Strecke, das Auto mit dem Handregler fahren:
 
 ```bash
-python -m perception.perception           # Position in mm und Geschwindigkeit
 python -m state                           # State: Kurvenrest, nächste Kurve, Geschwindigkeit (je 0 bis 1)
 ```
 
-Beides mit `Ctrl+C` beenden. So sieht man, ob der State plausibel ist:
+Mit `Ctrl+C` beenden. So sieht man, ob der State plausibel ist:
 
 - Auf der Geraden nach dem Start ist der Kurvenrest 0, "nächste Kurve" fällt bis zur Kurveneinfahrt auf 0.
 - In der ersten von zwei R-Kurven hintereinander sind Kurvenrest und nächste Kurve gleich.
@@ -161,7 +149,7 @@ Auflösung die Strecke neu einrichten.
 | Meldung | Ursache und Lösung |
 |---|---|
 | `No module named 'perception'` | Falscher Ordner. Mit `pwd` prüfen, in `src/` des Repos wechseln. |
-| `Noch keine Strecke eingerichtet.` | Erst `python -m perception.perception --einrichten`. |
+| `Noch keine Strecke eingerichtet.` | Erst in der GUI mit `Rescan` einrichten. |
 | `Die Strecke wurde für Spur ... eingerichtet` | In `config.py` steht eine andere Spur als beim Einrichten. Strecke neu einrichten. |
 | `uvc-util nicht gefunden` | uvc-util bauen (siehe macOS), sonst bleibt die Kamera auf Automatik. |
 | `kein Anschluss gefunden ... Fehlt dort ein Tag?` | Ein Tag ist verdeckt oder zu klein im Bild. Auto und Hände weg, mehr Licht. Erscheint auch `px pro Tag-Zelle`, reicht die Auflösung nicht. |
