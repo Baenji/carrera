@@ -32,3 +32,24 @@ if __name__ == "__main__":
     model.learn(total_timesteps=4_500_000, tb_log_name=name, callback=eval_cb)
     model.save(f"models/{name}") # wird nie überschrieben, weil jeder Name anders ist
     print(f"Modell gespeichert: models/{name}.zip")
+
+
+# TensorBoard, Gruppe train/ (wie das Lernen selbst läuft):
+#   explained_variance    wie gut die Value-Funktion die tatsächlichen Returns vorhersagt (1 = perfekt, 0 = nutzlos)
+#                         sollte gegen 0,8 bis 1 steigen. Bleibt es um 0 oder wird negativ, lernt der Kritiker nichts
+#   value_loss            Fehler der Value-Funktion
+#                         sollte grob sinken. Sprünge sind normal, wenn sich das Verhalten ändert
+#   policy_gradient_loss  Verlust der Policy, allein schwer zu deuten, nicht überbewerten
+#   approx_kl             wie stark sich die Policy pro Lernrunde ändert
+#                         klein, etwa unter 0,02. Große Werte heißen zu große Sprünge, dann hilft eine kleinere Learning Rate
+#   clip_fraction         Anteil der Schritte, bei denen PPO die Änderung begrenzen musste (clip_range)
+#                         etwa 0,05 bis 0,2. Dauerhaft hoch heißt: Die Policy will sich zu stark ändern
+#   entropy_loss          negative Entropie, also wie zufällig die Policy noch ist
+#                         steigt meist langsam Richtung 0: Die Policy wird sicherer und probiert weniger aus
+#   std                   Stärke des Explorationsrauschens (wegen gSDE), sinkt typischerweise im Lauf des Trainings
+#   loss                  Gesamtverlust aus den Teilen oben, kaum aussagekräftig
+#   learning_rate         aktuelle Lernrate, hier konstant 1e-4
+#   n_updates             Anzahl Lernschritte bisher, nur ein Zähler
+#
+# TensorBoard, Gruppe time/:
+#   fps                   Timesteps pro Sekunde, also wie schnell das Training läuft. Nur für die Laufzeit interessant
