@@ -31,7 +31,7 @@ class CarreraEnv(gym.Env):
         # Streckengeometrie einmal vorberechnen
         self.seg_len   = np.array([self.TEILE[t][0] for t in self.LAYOUT])
         self.is_curve  = np.array([self.TEILE[t][1] > 0 for t in self.LAYOUT])
-        self.seg_start = np.concatenate([[0.0], np.cumsum(self.seg_len)[:-1]])
+        self.seg_start = np.concatenate([[0.0], np.cumsum(self.seg_len)[:-1]]) # berechnet an welcher Position (in mm ab dem Start) jedes Streckenteil beginnt -> 0, 114...
         self.seg_end   = self.seg_start + self.seg_len
         self.track_len = self.seg_len.sum()
 
@@ -58,12 +58,12 @@ class CarreraEnv(gym.Env):
         self.latenz_schritte = round(LATENZ_S / self.dt) # Entspricht rund 7 Schritten bei 1/60 als dt
         self.v_max = 3400 # Maximal Geschwindigkeit die das Auto erreichen kann 
         self.d_max = 1260 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann
-        self.v_crash = 2000 # Auto crasht auf der echten Bahn sobald v_crash > 2000
+        self.v_crash = 2000 # Auto crasht auf der echten Bahn sobald v_crash >= 2000
 
         werte = json.load(open(FAHRPHYSIK_DATEI))
-        self.throttle_consts = [tuple(werte["k_und_t"][str(gas)]) for gas in range(101)]
-        self.coasting_deceleration = werte["ausrollverzoegerung_mm_per_s2"]
-        self.cornering_deceleration = werte["kurvenverzoegerung_mm_per_s2"] # Ausrollverzögerung
+        self.throttle_consts = [tuple(werte["k_und_t"][str(gas)]) for gas in range(101)] # K T Paare
+        self.coasting_deceleration = werte["ausrollverzoegerung_mm_per_s2"] # Ausrollverzögerung
+        self.cornering_deceleration = werte["kurvenverzoegerung_mm_per_s2"] # Kurvenverzögerung
         
     def _get_obs(self):
         obs = np.array([
@@ -127,10 +127,11 @@ class CarreraEnv(gym.Env):
            acceleration = (K - self._speed) / T
            acceleration = max(acceleration, -self.coasting_deceleration) 
 
+        # wenn wir in einer Kurve sind ziehen wir von der Beschleunigung noch die Kurvenverzögerung ab
         if self._dst_curve_end > 0:
             acceleration -= self.cornering_deceleration
-       
-        self._speed = max(v_alt + acceleration * self.dt, 0.0)
+
+        self._speed = max(v_alt + (acceleration * self.dt), 0.0)
         strecke = (v_alt + self._speed) / 2 * self.dt # Innerhalb eines Schritts, ist die Beschleunigung konstant. Die Geschwindigkeit, ändert sich aber gleichmäßig -> wir nehmen den Durchschnitt
 
         # Laufband: am Streckenende wieder bei 0 anfangen
@@ -140,7 +141,7 @@ class CarreraEnv(gym.Env):
         self.step_count += 1
 
         # Crash prüfen
-        if self._dst_curve_end != 0.0:
+        if self._dst_curve_end != 0.0: # wir sind in einer Kurve
             if self._speed >= self.v_crash:
                 terminated = True
 
