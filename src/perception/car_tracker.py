@@ -132,17 +132,17 @@ def find_blue_dot(frame: np.ndarray, diff_mask: np.ndarray) -> tuple[int, int] |
     frame:     BGR-Bild in Originalauflösung. Nicht verkleinern, der Punkt ist nur wenige Pixel groß.
     diff_mask: Differenzmaske vom DiffTracker in derselben Auflösung
     """
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)  # Bild von BGR in HSV umwandeln
     blue_mask = cv2.inRange(hsv, config.BLUE_DOT_HSV_LOW, config.BLUE_DOT_HSV_HIGH)
     # Nur Blau, das nicht schon im Referenzbild war (z.B. blaue Dinge neben der Strecke)
-    blue_mask = cv2.bitwise_and(blue_mask, diff_mask)
+    blue_mask = cv2.bitwise_and(blue_mask, diff_mask)  # Masken nur 0/255, Bit-UND = Pixel-UND
 
     # Zusammenhängende Flecken mit Pixelanzahl und Schwerpunkt. Label 0 ist der Hintergrund.
     label_count, _, stats, centroids = cv2.connectedComponentsWithStats(blue_mask)
     if label_count < 2:
         return None
-    largest_label = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    if stats[largest_label, cv2.CC_STAT_AREA] < MIN_DOT_AREA:
+    largest_label = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))  # größter Fleck ohne Hintergrund, 1 + gleicht [1:] aus
+    if stats[largest_label, cv2.CC_STAT_AREA] < MIN_DOT_AREA:  # zu klein: nur Rauschen
         return None
     center_x, center_y = centroids[largest_label]
     return int(round(center_x)), int(round(center_y))

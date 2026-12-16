@@ -60,7 +60,11 @@ ON_LANE_SECONDS = 1.0
 
 
 class RealTrackEnv(gym.Env):
+    """Gymnasium-Env, hinter dem das echte Auto fährt. Läuft im Trainings-Thread und spricht nur mit
+    dem Controller: Throttle hin, Snapshot des nächsten Kamerabilds zurück."""
+
     def __init__(self, controller: Controller):
+        """Legt Beobachtung und Aktion wie in der Simulation fest und merkt sich den Controller."""
         self.controller = controller
         # Wie in der Simulation, sonst lässt sich das Modell aus der Simulation nicht weitertrainieren:
         # State aus state.py (Kurvenrest, Distanz zur nächsten Kurve, Geschwindigkeit) und Throttle
@@ -73,8 +77,16 @@ class RealTrackEnv(gym.Env):
         self.last_crash_reason: str | None = None  # Grund des Crashs, der die letzte Episode beendet hat
 
     def reset(self, seed=None, options=None):
+        """Beginnt eine Episode: Gas weg, warten, bis das Auto ON_LANE_SECONDS lang auf der Spur
+        erkannt ist, dann den Controller wieder Gas geben lassen. Gibt den ersten State zurück.
+
+        Nach no_reaction muss das Auto erst einmal von der Spur weg, sonst startet die Episode
+        sofort wieder mit dem festhängenden Auto.
+        """
         super().reset(seed=seed)
-        self.controller.training_episode_running = False  # ab jetzt kein Gas mehr
+        # Keine Episode: Crash-Erkennung aus. Gas gibt es bis zum Start keins, weil das Env
+        # keinen Throttle mehr schickt (control.train setzt dann 0)
+        self.controller.training_episode_running = False
         on_lane_since_seconds = None
         must_leave_lane = self.last_crash_reason == "no_reaction"
         self.last_crash_reason = None
@@ -100,12 +112,23 @@ class RealTrackEnv(gym.Env):
         return snapshot.state, {}
 
     def step(self, action):
+        """Ein Schritt = ein Kamerabild: Aktion als Throttle senden, nächsten Snapshot holen und
+        daraus (State, Reward, terminated, truncated, info) machen.
+
+        Crash: Episode endet mit CRASH_PENALTY, info["crash_steps_back"] sagt crash_penalty.py,
+        wie viele Schritte die Strafe zurückverlegt werden muss.
+        Lernpause (Abstand zum letzten Bild über MAX_STEP_SECONDS): Episode endet ohne Strafe.
+        Auto kurz nicht erkannt: letzter State, kein Reward.
+        Sonst: Reward wie in der Simulation aus Geschwindigkeit und echtem dt.
+        """
         snapshot = self.controller.step_training(convert_action_to_throttle(float(action[0])))
         step_seconds = snapshot.time_seconds - self.last_time_seconds
         self.last_time_seconds = snapshot.time_seconds
         self.step_times_seconds.append(snapshot.time_seconds)
         if snapshot.crash is not None:
-            self.controller.training_episode_running = False  # ab jetzt kein Gas mehr
+            # Keine Episode: Crash-Erkennung aus. Gas gibt es bis zum Start keins, weil das Env
+            # keinen Throttle mehr schickt (control.train setzt dann 0)
+            self.controller.training_episode_running = False
             self.last_crash_reason = snapshot.crash.reason
             if snapshot.crash.reason == "no_reaction":
                 self.controller.message = "Crash (no_reaction), Auto anheben und wieder einsetzen."
@@ -127,4 +150,4 @@ class RealTrackEnv(gym.Env):
         self.last_state = snapshot.state
         # Wie in der Simulation: normierte Geschwindigkeit mal Zeit
         reward = float(snapshot.state[2]) * step_seconds * REWARD_PER_SECOND_AT_MAX_SPEED
-        return snapshot.state, reward, False, False, {}
+        return snapshot.state, reward, False, False, {} # observation, reward, terminated, truncated, info

@@ -99,7 +99,7 @@ Zwei Fehler haben das Polygon anfangs neben die Spur gelegt:
 - Koordinaten wie im Kamerabild in px, y zeigt nach unten.
 - Bei P0 → P1 träfe das Lot hinter P1 (Anteil über 1), bei P2 → P3 vor P2 (Anteil unter 0). Ihr Fußpunkt ist deshalb der Eckpunkt, die Verbindung zur Position steht schräg.
 - NumPy rechnet Anteil, Fußpunkt und Abstand für alle Abschnitte auf einmal, ohne Schleife.
-- Die Lage des Fußpunkts ist ein Anteil des Abschnitts (`fraction_along_segment`): 0 heißt am Anfang, 1 am Ende. Für den Gewinner P1 → P2:
+- Die Lage des Fußpunkts ist ein Anteil des Abschnitts (`fractions_along_segments`): 0 heißt am Anfang, 1 am Ende. Für den Gewinner P1 → P2:
 
 ![Anteil auf dem Abschnitt P1 → P2](img/anteil.svg)
 
@@ -107,7 +107,16 @@ Zwei Fehler haben das Polygon anfangs neben die Spur gelegt:
 Anteil = (w · v) / |v|²
 ```
 
-- Herleitung: w · v = |w| · |v| · cos θ, und |w| · cos θ ist der Schatten von w auf dem Abschnitt. Geteilt durch die Länge |v| ergibt das den Anteil.
+- Herleitung: P1, Fußpunkt und Position bilden ein rechtwinkliges Dreieck mit w als Hypotenuse. Die Ankathete P1 → Fußpunkt ist |w| · cos θ. Den Winkel θ kennt der Code nicht, das Skalarprodukt liefert den Kosinus aber direkt aus den Koordinaten:
+
+```
+Ankathete = |w| · cos θ
+          = |w| · |v| · cos θ / |v|
+          = (w · v) / |v|
+          = (wx · vx + wy · vy) / |v|
+```
+
+- Die letzte Zeile braucht nur Multiplikationen und eine Addition, keine Winkelfunktion. Noch einmal durch |v| geteilt wird aus der Ankathete (px) der Anteil.
 - Fußpunkt = P1 + Anteil · v = (12, 6).
 - Der Anteil wird auf 0 bis 1 begrenzt, damit der Fußpunkt auf dem Abschnitt bleibt. Sonst wäre jeder Abschnitt eine unendlich lange Gerade:
 

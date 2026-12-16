@@ -49,27 +49,25 @@ def calculate_progress(
     wird auf jeden Abschnitt projiziert (Lot fällen), der nächstgelegene Fußpunkt gewinnt.
     Bei Strecken mit Kreuzung ist der nächstgelegene Abschnitt direkt an der Kreuzung nicht eindeutig.
     """
-    position = np.asarray(position, dtype=np.float64)
+    position = np.asarray(position, dtype=np.float64)  # Tupel → Float-Vektor zum Rechnen
     segment_starts = polygon.astype(np.float64)
     segment_ends = np.roll(segment_starts, -1, axis=0)  # der letzte Abschnitt endet am ersten Punkt
     segment_vectors = segment_ends - segment_starts
     segment_lengths = np.linalg.norm(segment_vectors, axis=1)
 
-    # Lage des Fußpunkts als Anteil des Abschnitts (0 = Anfang, 1 = Ende), auf 0..1 begrenzt,
-    # sonst läge er neben dem Abschnitt
-    fraction_along_segment = np.clip(
-        ((position - segment_starts) * segment_vectors).sum(axis=1)
-        / np.maximum(segment_lengths**2, 1e-9),
-        0,
-        1,
-    )
-    foot_points = segment_starts + fraction_along_segment[:, None] * segment_vectors
+    # Lage des Fußpunkts als Anteil des Abschnitts (0 = Anfang, 1 = Ende), Herleitung in der Doku
+    start_to_position_vectors = position - segment_starts  # w: pro Abschnitt Start → Position
+    dot_products = (start_to_position_vectors * segment_vectors).sum(axis=1)  # w · v = |w|·|v|·cos θ
+    squared_lengths = np.maximum(segment_lengths**2, 1e-9)  # |v|², nie 0
+    # Auf 0..1 begrenzen, sonst läge der Fußpunkt neben dem Abschnitt
+    fractions_along_segments = np.clip(dot_products / squared_lengths, 0, 1)
+    foot_points = segment_starts + fractions_along_segments[:, None] * segment_vectors
     closest_segment = int(np.argmin(np.linalg.norm(foot_points - position, axis=1)))
 
     # Weg vom Startpunkt = alle Abschnitte davor + Anteil des nächstgelegenen
     distance_travelled = (
         segment_lengths[:closest_segment].sum()
-        + fraction_along_segment[closest_segment] * segment_lengths[closest_segment]
+        + fractions_along_segments[closest_segment] * segment_lengths[closest_segment]
     )
     lap_length = segment_lengths.sum()
     foot_point = foot_points[closest_segment]
