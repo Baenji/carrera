@@ -99,6 +99,8 @@ class Telemetry:
     model_name: str  # Dateiname des geladenen Modells
     last_lap_seconds: float | None  # letzte vollständige Runde beim Fahren, None vor der ersten
     best_lap_seconds: float | None  # beste Runde seit dem Start, Modellwechsel oder Einrichten
+    lap_count: int  # vollständige Runden der aktuellen Fahrt, beginnt bei jedem ▶ wieder bei 0
+    track_layout: tuple[list[str], str] | None  # (tag_list, Spur) der eingerichteten Strecke, sonst None
 
 
 class Controller:
@@ -129,6 +131,7 @@ class Controller:
         self.previous_position_mm: float | None = None  # Position im Bild davor
         self.last_lap_seconds: float | None = None
         self.best_lap_seconds: float | None = None
+        self.lap_count = 0  # vollständige Runden der aktuellen Fahrt
         # Training auf der echten Bahn: Übergabe zwischen Worker und Env (siehe train)
         self.training_snapshots: queue.Queue[Snapshot] = queue.Queue()
         self.training_throttles: queue.Queue[int] = queue.Queue()
@@ -164,6 +167,10 @@ class Controller:
 
     def get_telemetry(self) -> Telemetry:
         """Letzter fertiger Snapshot und der Zustand der Steuerung. Wird aus dem GUI-Thread aufgerufen."""
+        try:
+            track_layout = self.perception.get_track_layout()
+        except TrackError:  # noch keine Strecke, oder sie passt nicht zur Spur in config.py
+            track_layout = None
         return Telemetry(
             snapshot=self.latest_snapshot,
             lane_polygon=self.perception.get_lane_polygon(),
@@ -175,6 +182,8 @@ class Controller:
             model_name=self.model_file.name,
             last_lap_seconds=self.last_lap_seconds,
             best_lap_seconds=self.best_lap_seconds,
+            lap_count=self.lap_count,
+            track_layout=track_layout,
         )
 
     def load_model(self, model_file: Path) -> None:
@@ -317,6 +326,7 @@ class Controller:
                 self.lap_start_seconds = snapshot.time_seconds  # erste Überfahrt: ab hier wird gemessen
             elif snapshot.time_seconds - self.lap_start_seconds >= MIN_LAP_SECONDS:
                 self.last_lap_seconds = snapshot.time_seconds - self.lap_start_seconds
+                self.lap_count += 1
                 if self.best_lap_seconds is None or self.last_lap_seconds < self.best_lap_seconds:
                     self.best_lap_seconds = self.last_lap_seconds
                 self.lap_start_seconds = snapshot.time_seconds
@@ -380,6 +390,7 @@ class Controller:
         # Neue Fahrt: Die Runde, in der das Auto gerade steht, zählt nicht
         self.lap_start_seconds = None
         self.previous_position_mm = None
+        self.lap_count = 0
         for snapshot in generate_states(self.perception):
             # Kein State, wenn das Auto nicht erkannt ist, aber auch im ersten Bild danach und
             # direkt nach dem Start: Für die Geschwindigkeit braucht es mindestens zwei Bilder.
