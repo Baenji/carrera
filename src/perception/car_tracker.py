@@ -3,7 +3,7 @@
 Übernommen aus experiments/car_diff_tracking/track_blue_dot.py (DiffTracker, find_blue_dot) und
 experiments/car_to_track/car_to_track.py (correct_parallax).
 
-Jedes Auto hat einen Punkt in eigener Farbe: blau das Auto des Modells, pink das Player-Car, das ein
+Jedes Auto hat einen Punkt in eigener Farbe: blau das Auto des Modells, grün das Player-Car, das ein
 Besucher per Handregler fährt. Gesucht wird nur, was find_cars() in colors bekommt.
 
 Ablauf pro Bild (find_cars):
@@ -32,20 +32,19 @@ import config
 MIN_DOT_AREA = 15  # px: Mindestanzahl Pixel der Punktfarbe, damit einzelne Rauschpixel nicht als Punkt zählen
 
 # Kalibrieren per Klick: Im Umkreis des Klicks zählt alles zum Punkt, was grob blau bzw. grob
-# pink ist. Die Bereiche (unten, oben) sind absichtlich weit, sie müssen bei jedem Licht passen.
+# grün ist. Die Bereiche (unten, oben) sind absichtlich weit, sie müssen bei jedem Licht passen.
 CLICK_RADIUS_PX = 8  # der Punkt ist etwa 12 px breit, so darf der Klick etwas daneben liegen
 ROUGH_HSV_RANGES = {
     "blue": ((85, 60, 20), (140, 255, 255)),
-    # Pink endet bei H=179 (Maximum in OpenCV). Die rote Karosserie (H≈6) liegt damit außerhalb.
-    "pink": ((145, 60, 40), (179, 255, 255)),
+    # Grün beginnt bei H=25, das Gelb auf beiden Autos (bis H=23) liegt damit außerhalb.
+    "green": ((25, 60, 40), (85, 255, 255)),
 }
 # Puffer um die gemessene Farbe, weil der Punkt nicht überall auf der Strecke gleich aussieht.
-# Pink knapp: Der rote Lack direkt am Punkt ist nur wenig röter und dunkler, mit mehr Puffer würde er
-# an den Punkt anwachsen und den Schwerpunkt verschieben (gemessen, siehe PINK_DOT_HSV_* in config.py).
-HUE_TOLERANCES = {"blue": 10, "pink": 3}
+# Grün etwas knapper, damit der Bereich nicht ans Gelb auf den Autos heranreicht.
+HUE_TOLERANCES = {"blue": 10, "green": 6}
 MIN_SATURATION_FACTOR = 0.6  # so viel der gemessenen Sättigung reicht noch
 # Bei der Helligkeit mehr Puffer, Schatten ändern vor allem sie
-MIN_VALUE_FACTORS = {"blue": 0.4, "pink": 0.7}
+MIN_VALUE_FACTOR = 0.4
 
 
 class DiffTracker:
@@ -73,7 +72,7 @@ class DiffTracker:
         # Farbbereich (unten, oben) pro Punkt, startet mit dem Standard und ändert sich nur beim Kalibrieren
         self.dot_hsv_ranges = {
             "blue": (config.BLUE_DOT_HSV_LOW, config.BLUE_DOT_HSV_HIGH),
-            "pink": (config.PINK_DOT_HSV_LOW, config.PINK_DOT_HSV_HIGH),
+            "green": (config.GREEN_DOT_HSV_LOW, config.GREEN_DOT_HSV_HIGH),
         }
         self.reference: np.ndarray | None = None  # uint8, zum Vergleichen
         # float32-Kopie fürs Nachführen: kleine Änderungen (alpha * Differenz < 0.5)
@@ -170,7 +169,7 @@ def calculate_dot_hsv_range(
 ) -> tuple[tuple[int, int, int], tuple[int, int, int]] | None:
     """Berechnet den HSV-Bereich (unten, oben) des Punkts aus einem Klick darauf.
 
-    color: "blue" oder "pink", welcher Punkt angeklickt wurde.
+    color: "blue" oder "green", welcher Punkt angeklickt wurde.
     Nimmt die Pixel rund um den Klick, die grob diese Farbe haben, davon den Median pro Kanal, und
     legt einen Puffer darum. Gibt None zurück, wenn die Farbe dort fehlt, z. B. bei einem Klick daneben.
     """
@@ -186,7 +185,7 @@ def calculate_dot_hsv_range(
     hsv_low = (
         int(hue - HUE_TOLERANCES[color]),
         int(saturation * MIN_SATURATION_FACTOR),
-        int(value * MIN_VALUE_FACTORS[color]),
+        int(value * MIN_VALUE_FACTOR),
     )
     # Nach oben sind S und V offen: kräftiger oder heller als gemessen ist immer noch der Punkt.
     # H geht in OpenCV nur bis 179.
@@ -246,7 +245,7 @@ def find_cars(
 ) -> dict[str, tuple[int, int] | None]:
     """Gibt pro Punktfarbe die Stelle der Bahn unter dem Punkt in px zurück, None = nicht erkannt.
 
-    colors: welche Punkte gesucht werden, z. B. ["blue"] oder ["blue", "pink"].
+    colors: welche Punkte gesucht werden, z. B. ["blue"] oder ["blue", "green"].
     """
     diff_mask = tracker.process(frame)  # einmal pro Bild, gilt für alle Autos
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)  # Bild von BGR in HSV umwandeln, auch nur einmal

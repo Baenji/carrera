@@ -68,7 +68,7 @@ flowchart TD
 
 - Auf dem Auto klebt ein blauer Punkt. Gesucht wird, was neu (anders als die leere Strecke) und blau ist.
 - Ergebnis: die Stelle der Bahn unter dem Punkt in px, oder `None`.
-- Optional, mit `Perception(track_player_car=True)`: zusätzlich der pinke Punkt auf dem Player-Car, das ein Besucher per Handregler fährt. Gesucht wird im selben Kamerabild, Kamera und Referenzbild gibt es nur einmal.
+- Optional, mit `Perception(track_player_car=True)`: zusätzlich der grüne Punkt auf dem Player-Car, das ein Besucher per Handregler fährt. Gesucht wird im selben Kamerabild, Kamera und Referenzbild gibt es nur einmal.
 - Details: [Auto-Tracking](Perception_Auto_Tracking.md)
 
 ### Streckenerkennung

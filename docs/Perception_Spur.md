@@ -48,7 +48,7 @@ flowchart TD
     FILE --> POS
     FILE -->|"tag_list, Spur"| LEN
     GE --> OUT(["mm ab Start, mm/s,<br/>Abstand zur Spur"])
-    AT -->|"pinker Punkt"| PC
+    AT -->|"grüner Punkt"| PC
     FILE --> PC
     PC --> OUTP(["Anteil der Runde<br/>des Player-Cars"])
 

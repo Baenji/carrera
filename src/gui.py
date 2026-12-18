@@ -53,7 +53,9 @@ from snapshot import Snapshot
 TELEMETRY_INTERVAL_MS = 33  # etwa 30 Abfragen pro Sekunde, wie im Sequenzdiagramm
 LANE_COLOR = "#ff922b"  # orange wie in der Skizze
 CAR_COLOR = "#ff922b"
-PLAYER_CAR_COLOR = "#f06595"  # pink wie der Punkt auf dem Player-Car
+# Pink statt Grün wie der Punkt auf dem Player-Car: Grün und das Orange des Modellautos sind bei
+# Rot-Grün-Schwäche schwer zu unterscheiden
+PLAYER_CAR_COLOR = "#f06595"
 # Kräftiges Rot, etwas durchsichtig, damit Spur und Kamerabild darunter sichtbar bleiben. Vom
 # orangen Auto-Punkt unterscheidet er sich vor allem durch die Größe.
 CRASH_COLOR = "#e03131b0"
@@ -71,7 +73,7 @@ COMMAND_NAMES = {
     "train": "Training",
     "calibrate_dot": "Punkt wird kalibriert",
 }
-CALIBRATION_DOT_NAMES = {"blue": "blauen", "pink": "pinken"}  # Punkte, die sich kalibrieren lassen
+CALIBRATION_DOT_NAMES = {"blue": "blauen", "green": "grünen"}  # Punkte, die sich kalibrieren lassen
 STYLE_SHEET = """
 QPushButton { font-size: 18px; padding: 6px 16px; }
 QPushButton#panel { padding: 0; }

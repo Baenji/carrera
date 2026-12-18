@@ -13,7 +13,7 @@ Messen:
                             px und mm ab Start, Geschwindigkeit in mm/s und Abstand zur Spur in px.
                             Ohne eingerichtete Strecke gibt es nur die Position in px.
 
-Player-Car (optional, Perception(track_player_car=True)): ein zweites Auto mit pinkem Punkt, das ein
+Player-Car (optional, Perception(track_player_car=True)): ein zweites Auto mit grünem Punkt, das ein
 Besucher per Handregler fährt. Von ihm braucht es nur die Rundenzeiten, deshalb liefert der Snapshot
 nur seine Position in px und den Anteil der Runde ab Start. Den Anteil gibt es aus dem Polygon der
 Modellspur, eine zweite Spur muss nicht eingerichtet werden (siehe track_map.calculate_lap_fraction).
@@ -67,9 +67,9 @@ class Perception:
     """Hält Kamera, Tracker und Strecke zwischen Einrichten und Fahren."""
 
     def __init__(self, track_player_car: bool = False):
-        """track_player_car: zusätzlich das Player-Car (pinker Punkt) suchen, für seine Rundenzeiten."""
-        # Punktfarben, die pro Bild gesucht werden: blau = Auto des Modells, pink = Player-Car
-        self.dot_colors = ["blue", "pink"] if track_player_car else ["blue"]
+        """track_player_car: zusätzlich das Player-Car (grüner Punkt) suchen, für seine Rundenzeiten."""
+        # Punktfarben, die pro Bild gesucht werden: blau = Auto des Modells, grün = Player-Car
+        self.dot_colors = ["blue", "green"] if track_player_car else ["blue"]
         device = config.CAMERA_DEVICE if config.CAMERA_DEVICE is not None else camera.find_brio()
         self.camera = camera.open_camera(
             device, config.CAMERA_WIDTH_PX, config.CAMERA_HEIGHT_PX, config.CAMERA_FPS
@@ -173,7 +173,7 @@ class Perception:
             if position_mm is not None:
                 speed_mm_per_s = calculate_speed(position_samples, lane_length_mm)
             # Player-Car: nur Position und Anteil der Runde, auf dem Polygon der Modellspur
-            player_car_position_px = car_positions_px.get("pink")  # None ohne Player-Car
+            player_car_position_px = car_positions_px.get("green")  # None ohne Player-Car
             player_car_lap_fraction = None
             if player_car_position_px is not None and polygon is not None:
                 player_car_lap_fraction = track_map.calculate_lap_fraction(
@@ -193,7 +193,7 @@ class Perception:
     def calibrate_dot(self, frame: np.ndarray, click_position: tuple[int, int], color: str) -> bool:
         """Passt den Farbbereich eines Punkts an die angeklickte Stelle an. False, wenn die Farbe dort fehlt.
 
-        color: "blue" oder "pink". Der neue Bereich steht nur im Tracker. Nach einem Neustart gilt
+        color: "blue" oder "green". Der neue Bereich steht nur im Tracker. Nach einem Neustart gilt
         wieder der aus config.py.
         """
         hsv_range = car_tracker.calculate_dot_hsv_range(frame, click_position, color)

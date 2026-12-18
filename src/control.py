@@ -4,7 +4,7 @@ Das Frontend kennt nur den Controller:
   controller = Controller()
   controller.start_driving(), stop(), start_track_setup(), start_drive_to_start()
   controller.start_training()  geladenes Modell auf der echten Bahn weitertrainieren, bis stop()
-  controller.start_dot_calibration(klick, farbe)  Farbbereich des blauen oder pinken Punkts messen
+  controller.start_dot_calibration(klick, farbe)  Farbbereich des blauen oder grünen Punkts messen
   controller.get_telemetry()   etwa 30-mal pro Sekunde, aus dem GUI-Thread
   controller.load_model(datei) anderes Modell aus find_model_files(), nur wenn kein Befehl läuft
   controller.close()           beim Beenden
@@ -127,7 +127,7 @@ class Controller:
         self.running_command = "watch"
         # Letzter Klick zum Kalibrieren und welcher Punkt damit gemeint war
         self.calibration_click_px: tuple[int, int] | None = None
-        self.calibration_color: str | None = None  # "blue" oder "pink"
+        self.calibration_color: str | None = None  # "blue" oder "green"
         self.throttle = 0
         self.latest_snapshot: Snapshot | None = None
         self.crash_detector = CrashDetector()
@@ -157,7 +157,7 @@ class Controller:
         self.commands.put("drive_to_start")
 
     def start_dot_calibration(self, click_position_px: tuple[int, int], color: str) -> None:
-        """Misst die Farbe des Punkts ("blue" oder "pink") an der angeklickten Stelle. Das Auto steht dabei."""
+        """Misst die Farbe des Punkts ("blue" oder "green") an der angeklickten Stelle. Das Auto steht dabei."""
         self.calibration_click_px = click_position_px
         self.calibration_color = color
         self.commands.put("calibrate_dot")
@@ -346,10 +346,10 @@ class Controller:
         self.message = "Strecke eingerichtet."
 
     def calibrate_dot(self) -> None:
-        """Passt den Farbbereich des blauen oder pinken Punkts ans Licht an. Dauert nur einen Moment,
+        """Passt den Farbbereich des blauen oder grünen Punkts ans Licht an. Dauert nur einen Moment,
         danach läuft wieder watch. Gilt nur, bis die Anwendung endet, der Standard in config.py bleibt
         gleich. Fehlt die Farbe an der Klickstelle, bleibt der alte Bereich."""
-        dot_name = {"blue": "blauer", "pink": "pinker"}[self.calibration_color]
+        dot_name = {"blue": "blauer", "green": "grüner"}[self.calibration_color]
         calibrated = self.perception.calibrate_dot(
             self.latest_snapshot.frame, self.calibration_click_px, self.calibration_color
         )

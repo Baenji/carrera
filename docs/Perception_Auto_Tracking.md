@@ -1,6 +1,6 @@
 # Auto-Tracking
 
-- Findet in jedem Kamerabild den blauen Punkt auf dem Auto des Modells, auf Wunsch auch den pinken Punkt auf dem Player-Car (siehe [Player-Car](#player-car)).
+- Findet in jedem Kamerabild den blauen Punkt auf dem Auto des Modells, auf Wunsch auch den grünen Punkt auf dem Player-Car (siehe [Player-Car](#player-car)).
 - Ergebnis: pro Punkt die Stelle der Bahn darunter in px, oder `None` („nicht erkannt“).
 - Teil der [Perception](Perception.md). Der Code steht in `src/perception/car_tracker.py`, Einstieg ist `find_cars()`.
 
@@ -104,20 +104,20 @@ flowchart LR
 
 Bei anderem Licht sieht der Punkt für die Kamera anders aus, dann passt der Farbbereich nicht mehr. In der GUI misst ihn ein Klick auf den Punkt neu (Knopf Calibrate blue, siehe [GUI](GUI.md)).
 
-Für den pinken Punkt auf dem Player-Car geht das genauso (Calibrate pink). Sein Standard in `config.py` ist an der Bahn gemessen. Kalibrieren ändert nur den Farbbereich und schaltet das Suchen nicht ein.
+Für den grünen Punkt auf dem Player-Car geht das genauso (Calibrate green). Sein Standard in `config.py` ist an einem Standbild der Webcam gemessen. Kalibrieren ändert nur den Farbbereich und schaltet das Suchen nicht ein.
 
 ```mermaid
 flowchart LR
-    K["Klick auf<br/>den Punkt"] --> U["grob blaue oder<br/>pinke Pixel<br/>im Umkreis<br/>von 8 px"]
+    K["Klick auf<br/>den Punkt"] --> U["grob blaue oder<br/>grüne Pixel<br/>im Umkreis<br/>von 8 px"]
     U --> M["Median<br/>von H, S und V"]
     M --> P["Puffer<br/>darum legen"]
     P --> R["Referenzbild an<br/>der Klickstelle<br/>löschen"]
 ```
 
-- Grob blau und grob pink sind weite Bereiche, die bei jedem Licht passen sollen. So darf der Klick etwas daneben liegen, und andere Farben rund um den Punkt zählen nicht mit. Fehlt die Farbe dort fast ganz, bleibt der alte Bereich.
+- Grob blau und grob grün sind weite Bereiche, die bei jedem Licht passen sollen. So darf der Klick etwas daneben liegen, und andere Farben rund um den Punkt zählen nicht mit. Fehlt die Farbe dort fast ganz, bleibt der alte Bereich.
 - Median statt Mittelwert: Die Randpixel des Punkts sind mit der Umgebung vermischt und sollen das Ergebnis nicht verschieben.
 - Puffer: Der Punkt sieht nicht überall auf der Strecke gleich aus. Beim blauen Punkt darf H um 10 abweichen, S auf 60 % und V auf 40 % des gemessenen Werts fallen. V hat am meisten Luft, weil Schatten vor allem die Helligkeit ändern. Nach oben sind S und V offen.
-- Beim pinken Punkt ist der Puffer knapp, H nur ±3 und V ab 70 %. Direkt neben dem Punkt liegt roter Lack, der nur wenig röter und dunkler ist. Mit dem Puffer von Blau wüchse er an den Punkt an (siehe unten).
+- Beim grünen Punkt darf H nur um 6 abweichen, damit der Bereich nicht ans Gelb auf den Autos heranreicht. Für S und V gilt dasselbe wie bei Blau.
 - Der neue Bereich gilt nur, solange die Anwendung läuft. Das Licht ist beim nächsten Mal vielleicht wieder anders, und die Standardwerte bleiben ein fester Ausgangspunkt.
 - Referenzbild löschen: Solange der Punkt nicht erkannt war, fehlte der Schutzkreis, und das stehende Auto ist Teil des Referenzbilds geworden. Ohne das Löschen würde es erst beim Losfahren wieder erkannt.
 
@@ -158,7 +158,7 @@ xychart-beta
 *Blau: Abweichung des Schattens. Orange: Schwellwert 20.*
 
 - Schutzkreis: Am Auto selbst wird nicht nachgeführt, sonst wäre ein stehendes Auto nach einer halben Sekunde Teil des Hintergrunds.
-  - Kreis mit 70 px Radius um die letzte Position des blauen Punkts. Wird das Player-Car mitgesucht, bekommt es einen eigenen Kreis um seinen pinken Punkt.
+  - Kreis mit 70 px Radius um die letzte Position des blauen Punkts. Wird das Player-Car mitgesucht, bekommt es einen eigenen Kreis um seinen grünen Punkt.
   - Um den Punkt und nicht um die größte Veränderung, sonst würde zum Beispiel eine Hand geschützt statt des Autos.
   - Geht der Punkt kurz verloren, bleibt der Kreis an der letzten bekannten Position.
 - Das Referenzbild wird intern mit Kommazahlen gespeichert. Mit Ganzzahlen würden 5 % einer kleinen Abweichung (5 % von 8 sind 0,4) jedes Mal auf 0 abgerundet, und das Referenzbild würde sich nie bewegen.
@@ -203,10 +203,11 @@ korrigiert = Bildmitte + (gemessen - Bildmitte) · (H - h) / H
 
 ### Player-Car
 
-Beim OpenCampus fährt ein Besucher per Handregler auf der anderen Spur gegen das Modell. Sein Auto trägt einen pinken Punkt. Gesucht wird er nur, wenn `TRACK_PLAYER_CAR` in `config.py` an ist.
+Beim OpenCampus fährt ein Besucher per Handregler auf der anderen Spur gegen das Modell. Sein Auto trägt einen hellgrünen Punkt. Gesucht wird er nur, wenn `TRACK_PLAYER_CAR` in `config.py` an ist.
 
 - Eine Kamera, ein Referenzbild: Differenzmaske und HSV-Bild entstehen einmal pro Bild. Danach wird pro Farbe nur noch die eigene Farbmaske mit der Differenzmaske verknüpft. Eine zweite Instanz der Perception würde dagegen eine zweite Kamera öffnen wollen.
 - Eigene Farbe statt Zuordnung über die Spur: Mit zwei blauen Punkten würde der größte Fleck gewinnen, und das Modell bekäme bei einem Aussetzer die Position des falschen Autos.
+- Grün statt Pink: Der erste Punkt war pink und lag zu nah am roten Lack. In einer Testfahrt ohne Player-Car galt in 19 % der Bilder ein Stück der roten Nase des Modellautos als Player-Car, und es entstanden falsche Rundenzeiten. Hellgrün kommt auf beiden Autos kaum vor.
 - Vom Player-Car braucht es nur die Rundenzeiten. Wie die Position dafür ohne eigene Spur auf die Strecke kommt, steht unter [Spur und Geschwindigkeit](Perception_Spur.md#player-car).
 
 ### Stellschrauben
@@ -215,10 +216,10 @@ Beim OpenCampus fährt ein Besucher per Handregler auf der anderen Spur gegen da
 |---|---|---|
 | Schwellwert (`threshold`) | 20 | ab welcher Abweichung ein Pixel als neu gilt |
 | Blau-Bereich (`BLUE_DOT_HSV_LOW/HIGH` in `config.py`) | H 104 bis 125, S ab 90, V ab 40 | was als blau gilt, hängt vom Licht ab, Kalibrieren ersetzt ihn bis zum Neustart |
-| Player-Car suchen (`TRACK_PLAYER_CAR` in `config.py`) | aus | an: zusätzlich den pinken Punkt suchen |
-| Pink-Bereich (`PINK_DOT_HSV_LOW/HIGH` in `config.py`) | H 168 bis 176, S ab 93, V ab 100 | erspart das Kalibrieren bei jedem Start, schaltet nichts ein. Weiter gefasst wächst der rote Lack an den Punkt an |
+| Player-Car suchen (`TRACK_PLAYER_CAR` in `config.py`) | aus | an: zusätzlich den grünen Punkt suchen |
+| Grün-Bereich (`GREEN_DOT_HSV_LOW/HIGH` in `config.py`) | H 26 bis 42, S ab 75, V ab 40 | schaltet nichts ein, Kalibrieren ersetzt ihn bis zum Neustart |
 | Umkreis des Klicks (`CLICK_RADIUS_PX`) | 8 px | wie weit der Klick beim Kalibrieren daneben liegen darf |
-| Puffer beim Kalibrieren (`HUE_TOLERANCES`, `MIN_SATURATION_FACTOR`, `MIN_VALUE_FACTORS`) | Blau 10, 0,6, 0,4. Pink 3, 0,6, 0,7 | größer = toleranter gegen Licht, aber mehr Fremdes zählt zum Punkt |
+| Puffer beim Kalibrieren (`HUE_TOLERANCES`, `MIN_SATURATION_FACTOR`, `MIN_VALUE_FACTOR`) | H: Blau 10, Grün 6. S 0,6, V 0,4 | größer = toleranter gegen Licht, aber mehr Fremdes zählt zum Punkt |
 | Mindestgröße Punkt (`MIN_DOT_AREA`) | 15 px | kleinere blaue Flecken gelten als Rauschen |
 | Anpassungsrate (`reference_alpha`) | 0,05 | wie schnell das Referenzbild nachzieht, 0 = aus |
 | Schutzkreis (`protect_radius`) | 70 px | muss das ganze Auto abdecken |
@@ -228,8 +229,8 @@ Beim OpenCampus fährt ein Besucher per Handregler auf der anderen Spur gegen da
 
 ## Grenzen und offene Punkte
 
-- Pink liegt nah am roten Lack des Player-Cars. Der Lack direkt am Punkt hat H 177 bis 179 und ist dunkler, der Punkt H 171 bis 176. Nimmt der Farbbereich den Lack mit, wächst er an den Punkt an, der Fleck wird unförmig, und sein Schwerpunkt springt von Bild zu Bild um einige Pixel. Deshalb ist der Pink-Bereich eng. Ändert sich das Licht stark, lieber neu kalibrieren als den Bereich weiter machen.
-- Ein Punkt steht für ein Auto. Jedes weitere Auto braucht eine eigene Farbe, die sich von Blau, Pink und der Umgebung deutlich abhebt.
+- Das Gelb auf beiden Autos ist die nächste Farbe zum hellgrünen Punkt, an der Webcam H bis 23 gegen 32. Reicht der Grün-Bereich bis dorthin, können gelbe Stellen als Player-Car gelten.
+- Ein Punkt steht für ein Auto. Jedes weitere Auto braucht eine eigene Farbe, die sich von Blau, Grün und der Umgebung deutlich abhebt.
 - Der Blau-Bereich passt sich nicht von selbst ans Licht an. In einem anderen Raum, etwa beim OpenCampus, muss man ihn per Klick neu kalibrieren.
 - Kalibriert wird an einer einzigen Stelle. Ist die Strecke sehr ungleichmäßig beleuchtet, reicht der Puffer vielleicht nicht überall.
 - Belichtung und Weißabgleich bleiben beim Kalibrieren, wie sie beim Start gesperrt wurden. Ändert sich das Licht stark, während die GUI läuft, erst neu starten, dann kalibrieren.
