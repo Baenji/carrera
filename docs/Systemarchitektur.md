@@ -125,6 +125,13 @@ flowchart LR
 - Liest nur den fertigen Snapshot, braucht also weder Kamera noch Modell.
 - Details: [Crash-Erkennung](Crash_Erkennung.md).
 
+### Aufzeichnung
+
+- `run_recorder.py` schreibt bei `drive` und `train` jeden fertigen Snapshot als CSV-Zeile nach `runs/`, zum Debuggen und um Modelle zu vergleichen.
+- Dazu kommen Modell, Strecke, Spur und Git-Commit, denn zwei Fahrten sind nur unter gleichen Bedingungen vergleichbar.
+- Gespeichert werden nur Rohwerte. Rundenzeiten oder Aussetzer lassen sich daraus später berechnen.
+- Das Kamerabild fehlt, es wären etwa 10 GB pro Minute. Warum das Auto in einem Bild nicht erkannt wurde, sieht man deshalb nicht.
+
 ### Hardware
 
 - `arduino.py` schickt den Throttle als Zeile `<0-100>` mit 9600 Baud. Die Firmware `carrera_pwm_controller.ino` macht daraus ein PWM-Signal auf Pin 11, das die Bahnspannung stellt.

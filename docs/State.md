@@ -131,7 +131,7 @@ flowchart LR
 ## Grenzen und offene Punkte
 
 - Die Normierung steht an zwei Stellen und muss von Hand gleich gehalten werden. Stand 14.12. passt sie wieder: Simulation und `state.py` nutzen beide 3400 mm/s, nachdem die Höchstgeschwindigkeit neu gemessen wurde.
-  - Modelle, die vor dem 08.12. trainiert wurden, haben noch 3200 mm/s gelernt und sehen an der Bahn jetzt eine um etwa 6 % zu niedrige Geschwindigkeit. Dazu gehört `ppo_2026-12-01_16-13.zip`, das `control.py` beim Start lädt.
+  - Modelle, die vor dem 08.12. trainiert wurden, haben noch 3200 mm/s gelernt und sehen an der Bahn jetzt eine um etwa 6 % zu niedrige Geschwindigkeit.
   - Welche Normierung ein Modell braucht, steht nicht in der Modelldatei.
 - Auch die Teillängen stehen doppelt, in `track_parts.py` und in der Simulation.
 - Der State sagt nicht, ob die nächste Kurve innen oder außen liegt. Vor einer Kurve kann das Modell deshalb nicht unterschiedlich stark bremsen, erst in der Kurve verrät der Kurvenrest ihre Länge. Ein vierter Wert dafür bräuchte Simulation, `state.py` und ein neues Training.

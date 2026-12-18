@@ -10,6 +10,7 @@ Stable-Baselines3).
 |---|---|
 | `src/` | Gesamtsystem: Wahrnehmung, Steuerung, Arduino |
 | `src/sim/` | Simulation, Training und Auswertung der Modelle, siehe `src/sim/readme.md` |
+| `runs/` | Aufgezeichnete Fahrten, entsteht bei der ersten Fahrt, nicht im Git |
 | `experiments/` | Eigenständige Experimente, jedes mit eigener README |
 | `archiv/` | Code des Vorjahresteams, wird nicht weiterentwickelt |
 
@@ -108,6 +109,18 @@ Messwerte, unten in der Statusleiste Meldungen der Steuerung. Der Knopf am recht
 Auto-Punkt ausblenden. Fenster schließen oder `Ctrl+C` im Terminal beendet und setzt das Gas auf 0.
 
 Training und Auswertung der Modelle sind in `src/sim/readme.md` beschrieben.
+
+## Aufgezeichnete Fahrten
+
+Jede Fahrt mit ▶ und jedes Training auf der echten Bahn wird automatisch in einem eigenen Ordner in
+`runs/` aufgezeichnet:
+
+- `run.json`: Modell, Strecke, Spur und Git-Commit
+- `snapshots.csv`: eine Zeile pro Kamerabild mit Position, Geschwindigkeit, State, Aktion, Gas und Crash,
+  aber ohne das Bild
+
+Was beim Lesen der Spalten zu beachten ist, steht oben in `src/run_recorder.py`. Alte Ordner kann man
+einfach löschen.
 
 ## Strecke einrichten
 

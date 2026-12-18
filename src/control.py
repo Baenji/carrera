@@ -17,7 +17,7 @@ Pro Kamerabild entsteht ein Snapshot (siehe snapshot.py): perception und state.p
 Controller hängt Aktion, Throttle und Crash an und legt ihn für das Frontend ab. Ablauf wie im
 Sequenzdiagramm im Wiki (Architektur, Frontend). Die Crash-Erkennung prüft nur, solange das Modell
 fährt (Befehl drive) oder eine Trainingsepisode läuft. Erkennt sie beim Fahren einen Crash, hält
-der Controller an wie bei Stopp.
+der Controller an wie bei Stopp. Die Befehle drive und train zeichnet run_recorder.py auf.
 
 Training auf der echten Bahn (Befehl train, siehe real_training/): PPO läuft in einem eigenen
 Thread, das Env dort holt pro Schritt mit step_training() den Snapshot des nächsten Kamerabilds.
@@ -46,13 +46,14 @@ from crash_detection import CrashDetector
 from lap_timer import LapTimer
 from perception.perception import Perception
 from perception.track_detector import TrackError
+from run_recorder import RunRecorder
 from snapshot import Snapshot
 from state import generate_states
 
 # Trainierte Modelle aus src/sim/train.py. Pfad relativ zu dieser Datei, damit es egal ist, von wo
 # aus gestartet wird.
 MODEL_FOLDER = Path(__file__).parent / "sim/valid_model"
-MODEL_FILE = MODEL_FOLDER / "ppo_2026-12-01_16-13.zip"  # wird beim Start geladen
+MODEL_FILE = MODEL_FOLDER / "ppo_2026-12-18_10-39_lauf1_crash2025.zip"  # wird beim Start geladen
 STATE_SHAPE = (3,)  # Form des States aus state.calculate_state, das Modell muss genau den erwarten
 SETUP_THROTTLE = 30  # 0-100, beim Einrichten: langsam, aber schnell genug zum Anfahren. An der Bahn ausprobieren.
 DRIVE_TO_START_THROTTLE = 25  # 0-100, beim Fahren zum Start
@@ -62,6 +63,7 @@ START_STOP_DISTANCE_MM = 50
 LAP_TIMEOUT_SECONDS = 60.0  # so lange darf die langsame Runde beim Einrichten dauern
 FPS_WINDOW_SECONDS = 1.0  # fps = verarbeitete Bilder in diesem Zeitfenster, pro Sekunde
 COMMANDS_NEEDING_ARDUINO = ("drive", "set_up_track", "drive_to_start", "train")
+RECORDED_COMMANDS = ("drive", "train")  # diese Befehle zeichnet run_recorder.py auf
 # Beim Training wartet der Worker nach jedem Bild so lange auf den Throttle vom Env. Das Env braucht
 # normalerweise unter 1 ms. Kommt nichts, lernt PPO gerade oder das Env wartet auf das Auto, dann
 # nimmt der Worker das Gas weg.
@@ -129,6 +131,7 @@ class Controller:
         self.throttle = 0
         self.latest_snapshot: Snapshot | None = None
         self.crash_detector = CrashDetector()
+        self.run_recorder = RunRecorder()
         self.frame_times: deque[float] = deque()  # Zeitpunkte der Bilder im fps-Fenster
         self.fps = 0
         # Rundenzeiten, nur beim Fahren (drive). Beim Player-Car zählt ein Crash zur Rundenzeit.
@@ -268,16 +271,24 @@ class Controller:
                     continue
                 self.running_command = command
                 try:
+                    if command in RECORDED_COMMANDS:
+                        self.start_recording(command)
                     command_functions[command]()
                 except TrackError as error:  # z. B. fehlendes Tag oder keine Strecke eingerichtet
                     self.message = str(error)
                 finally:
                     self.set_throttle(0)
+                    self.run_recorder.stop()
         # Unerwartete Fehler beenden den Thread, das Gas ist durch finally schon 0. SystemExit, weil
         # camera.read_frame() damit abbricht, wenn die Kamera keine Bilder mehr liefert.
         except (Exception, SystemExit) as error:
             self.message = f"Steuerung abgestürzt: {error}"
             traceback.print_exc()
+
+    def start_recording(self, command: str) -> None:
+        """Zeichnet ab jetzt jeden Snapshot auf (runs/). Wirft TrackError ohne eingerichtete Strecke."""
+        self.perception.get_track_layout()  # prüft, ob es eine Strecke für die Spur aus config.py gibt
+        self.run_recorder.start(command, self.model_file.name, STATE_SHAPE[0], self.perception.track)
 
     def set_throttle(self, throttle: int) -> None:
         """Setzt das Gas und merkt sich den Wert für den Snapshot."""
@@ -286,7 +297,8 @@ class Controller:
         self.throttle = throttle
 
     def publish(self, snapshot: Snapshot) -> None:
-        """Hängt Throttle und Crash an, zählt fps und legt den fertigen Snapshot fürs Frontend ab."""
+        """Hängt Throttle und Crash an, zählt fps, zeichnet den fertigen Snapshot bei einer Fahrt auf
+        und legt ihn fürs Frontend ab."""
         snapshot.throttle = self.throttle
         # Die Crash-Erkennung prüft nur, solange das Modell fährt oder eine Trainingsepisode läuft.
         # Sonst bleibt nur ein schon erkannter Crash im Snapshot, damit das Frontend ihn nach dem
@@ -300,6 +312,7 @@ class Controller:
         while snapshot.time_seconds - self.frame_times[0] > FPS_WINDOW_SECONDS:
             self.frame_times.popleft()
         self.fps = round(len(self.frame_times) / FPS_WINDOW_SECONDS)
+        self.run_recorder.record(snapshot)  # schreibt nur, solange drive oder train läuft
         # Eine Zuweisung: Das Frontend sieht den alten oder den neuen Snapshot, nie einen halben.
         # Danach wird er nicht mehr verändert.
         self.latest_snapshot = snapshot

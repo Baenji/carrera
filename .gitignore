@@ -16,3 +16,6 @@ src/sim/models/
 
 # Eingerichtete Strecke (Polygon in Pixeln, hängt vom Kameraaufbau ab)
 src/perception/track_map.json
+
+# Aufgezeichnete Fahrten (src/run_recorder.py)
+/runs/
