@@ -5,7 +5,8 @@ Aus dem Ordner src/ starten (Kamera angeschlossen, Arduino optional):
 
 Aufbau wie in der Skizze (gui-mockup.jpeg): oben die Knöpfe, darunter das Kamerabild mit den
 Statuswerten unten links. Der Knopf am rechten Rand klappt die Seitenleiste auf, dort lassen sich
-die Ebenen über dem Kamerabild ein- und ausschalten und das Modell wählen.
+die Ebenen über dem Kamerabild ein- und ausschalten und das Modell wählen. Der Knopf am linken Rand
+klappt das Leaderboard auf, mit Bestzeit und Runden pro Modell (siehe leaderboard.py).
 
 Die GUI kennt nur den Controller (siehe control.py). Die Knöpfe legen Befehle in seine Queue, und
 ein Timer holt etwa 30-mal pro Sekunde get_telemetry() und zeichnet den letzten fertigen Snapshot.
@@ -48,6 +49,7 @@ import pyqtgraph as pg
 import config
 from control import Controller, Telemetry, find_model_files
 from heatmap import HeatmapCurve, HeatmapLegend, TrackHeatmap
+from leaderboard import LeaderboardPanel
 from snapshot import Snapshot
 
 TELEMETRY_INTERVAL_MS = 33  # etwa 30 Abfragen pro Sekunde, wie im Sequenzdiagramm
@@ -126,6 +128,7 @@ def create_status_text(telemetry: Telemetry) -> str:
         f"throttle: {format_value(throttle)}",
         f"lap (s): {format_value(telemetry.last_lap_seconds, 2)}",
         f"best (s): {format_value(telemetry.best_lap_seconds, 2)}",
+        f"laps: {telemetry.lap_count}",
     ]
     if config.TRACK_PLAYER_CAR:
         if snapshot is not None and snapshot.player_car_position_px is not None:
@@ -136,6 +139,7 @@ def create_status_text(telemetry: Telemetry) -> str:
         value_lines += [
             f"player lap (s): {format_value(telemetry.player_last_lap_seconds, 2)}",
             f"player best (s): {format_value(telemetry.player_best_lap_seconds, 2)}",
+            f"player laps: {telemetry.player_lap_count}",
         ]
     return "<br>".join(detection_lines) + "<hr>" + "<br>".join(value_lines)
 
@@ -240,6 +244,9 @@ class MainWindow(QMainWindow):
         for legend in (self.throttle_legend, self.speed_legend, self.corrected_speed_legend):
             image_area.addWidget(legend, 0, 0, Qt.AlignRight | Qt.AlignBottom)
         image_area.addWidget(self.panel_button, 0, 0, Qt.AlignRight | Qt.AlignVCenter)
+        # Leaderboard: Knopf am linken Bildrand, die Leiste selbst links neben dem Kamerabild
+        self.leaderboard_panel = LeaderboardPanel()
+        image_area.addWidget(self.leaderboard_panel.toggle_button, 0, 0, Qt.AlignLeft | Qt.AlignVCenter)
 
         # Seitenleiste: jede Ebene lässt sich ein- und ausschalten, Standard wie in der Skizze
         self.side_panel = QWidget()
@@ -293,6 +300,7 @@ class MainWindow(QMainWindow):
         left_column.addLayout(button_row)
         left_column.addLayout(image_area, stretch=1)
         main_layout = QHBoxLayout()
+        main_layout.addWidget(self.leaderboard_panel)
         main_layout.addLayout(left_column, stretch=1)
         main_layout.addWidget(self.side_panel)
         central_widget = QWidget()
@@ -380,6 +388,7 @@ class MainWindow(QMainWindow):
             if telemetry.lane_polygon is not None:
                 self.update_heatmaps(telemetry.snapshot)
         self.status_label.setText(create_status_text(telemetry))
+        self.leaderboard_panel.update_from_telemetry(telemetry)  # auch zugeklappt, sonst fehlen Runden
         self.update_buttons(telemetry)
         self.update_status_bar(telemetry)
 

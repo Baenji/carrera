@@ -105,6 +105,11 @@ class Telemetry:
     # Player-Car, nur mit config.TRACK_PLAYER_CAR. Ein Crash zählt zur Rundenzeit.
     player_last_lap_seconds: float | None
     player_best_lap_seconds: float | None
+    # Vollständige Runden der aktuellen Fahrt, beginnen bei jedem ▶ wieder bei 0. Daran erkennt das
+    # Leaderboard neue Runden.
+    lap_count: int
+    player_lap_count: int
+    track_layout: tuple[list[str], str] | None  # (tag_list, Spur) der eingerichteten Strecke, sonst None
 
 
 class Controller:
@@ -178,6 +183,10 @@ class Controller:
 
     def get_telemetry(self) -> Telemetry:
         """Letzter fertiger Snapshot und der Zustand der Steuerung. Wird aus dem GUI-Thread aufgerufen."""
+        try:
+            track_layout = self.perception.get_track_layout()
+        except TrackError:  # noch keine Strecke, oder sie passt nicht zur Spur in config.py
+            track_layout = None
         return Telemetry(
             snapshot=self.latest_snapshot,
             lane_polygon=self.perception.get_lane_polygon(),
@@ -191,6 +200,9 @@ class Controller:
             best_lap_seconds=self.model_lap_timer.best_lap_seconds,
             player_last_lap_seconds=self.player_lap_timer.last_lap_seconds,
             player_best_lap_seconds=self.player_lap_timer.best_lap_seconds,
+            lap_count=self.model_lap_timer.lap_count,
+            player_lap_count=self.player_lap_timer.lap_count,
+            track_layout=track_layout,
         )
 
     def load_model(self, model_file: Path) -> None:

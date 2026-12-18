@@ -45,12 +45,16 @@ class LapTimer:
         self.visited_sectors: set[int] = set()  # Sektoren, in denen das Auto seit dem Rundenstart war
         self.last_lap_seconds: float | None = None  # letzte vollständige Runde, None vor der ersten
         self.best_lap_seconds: float | None = None  # beste Runde seit dem letzten reset()
+        # Vollständige Runden seit dem letzten reset(). Daran erkennt das Leaderboard, dass eine Runde
+        # fertig ist (zwei Runden können gleich lang sein, die Zeit allein reicht dafür nicht).
+        self.lap_count = 0
 
     def reset(self) -> None:
         """Neue Fahrt: vergisst alle Zeiten, gemessen wird wieder ab der nächsten Überfahrt."""
         self.discard_current_lap()
         self.last_lap_seconds = None
         self.best_lap_seconds = None
+        self.lap_count = 0
 
     def discard_current_lap(self) -> None:
         """Die laufende Runde zählt nicht, gemessen wird wieder ab der nächsten Überfahrt."""
@@ -78,6 +82,7 @@ class LapTimer:
                 and time_seconds - self.lap_start_seconds >= MIN_LAP_SECONDS
             ):
                 self.last_lap_seconds = time_seconds - self.lap_start_seconds
+                self.lap_count += 1
                 if self.best_lap_seconds is None or self.last_lap_seconds < self.best_lap_seconds:
                     self.best_lap_seconds = self.last_lap_seconds
                 self.start_lap(time_seconds)
