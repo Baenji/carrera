@@ -104,7 +104,7 @@ flowchart LR
 
 Bei anderem Licht sieht der Punkt für die Kamera anders aus, dann passt der Farbbereich nicht mehr. In der GUI misst ihn ein Klick auf den Punkt neu (Knopf Calibrate blue, siehe [GUI](GUI.md)).
 
-Für einen zweiten, grünen Punkt geht das genauso (Calibrate green). Sein Farbbereich wird bisher nur gemessen, gesucht wird der Punkt noch nicht. Einen Standard in `config.py` gibt es für ihn nicht.
+Für einen zweiten, grünen Punkt geht das genauso (Calibrate green). Sein Farbbereich wird bisher nur gemessen, gesucht wird der Punkt noch nicht. Sein Standard in `config.py` ist nur aus einem Handyfoto geschätzt und noch nicht mit der Webcam geprüft.
 
 ```mermaid
 flowchart LR
@@ -206,6 +206,7 @@ korrigiert = Bildmitte + (gemessen - Bildmitte) · (H - h) / H
 |---|---|---|
 | Schwellwert (`threshold`) | 20 | ab welcher Abweichung ein Pixel als neu gilt |
 | Blau-Bereich (`BLUE_DOT_HSV_LOW/HIGH` in `config.py`) | H 104 bis 125, S ab 90, V ab 40 | was als blau gilt, hängt vom Licht ab, Kalibrieren ersetzt ihn bis zum Neustart |
+| Grün-Bereich (`GREEN_DOT_HSV_LOW/HIGH` in `config.py`) | H 60 bis 80, S ab 72, V ab 28 | geschätzt, wird noch nicht zum Suchen benutzt |
 | Umkreis des Klicks (`CLICK_RADIUS_PX`) | 8 px | wie weit der Klick beim Kalibrieren daneben liegen darf |
 | Puffer beim Kalibrieren (`HUE_TOLERANCE`, `MIN_SATURATION_FACTOR`, `MIN_VALUE_FACTOR`) | 10, 0,6, 0,4 | größer = toleranter gegen Licht, aber mehr Fremdes gilt als blau |
 | Mindestgröße Punkt (`MIN_DOT_AREA`) | 15 px | kleinere blaue Flecken gelten als Rauschen |

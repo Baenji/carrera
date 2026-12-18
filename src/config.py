@@ -26,3 +26,10 @@ DOT_HEIGHT_ABOVE_TRACK_CM = 2.0
 # H oben und S unten mit Puffer: an einer Stelle der Strecke lag der Punkt bei H=118, S=116.
 BLUE_DOT_HSV_LOW = (104, 90, 40)
 BLUE_DOT_HSV_HIGH = (125, 255, 255)
+
+# Farbbereich des grünen Punkts, nur geschätzt: aus einem Handyfoto der Aufkleber an der Bahn. Das Foto
+# ist heller als das Webcam-Bild, am grauen Boden verglichen etwa um ein Drittel. Für die Webcam ergibt
+# das etwa H=70, S=120, V=70, dazu derselbe Puffer wie beim Kalibrieren (car_tracker.py).
+# Mit Calibrate green an der Bahn prüfen, die gemessenen Werte stehen danach im Terminal.
+GREEN_DOT_HSV_LOW = (60, 72, 28)
+GREEN_DOT_HSV_HIGH = (80, 255, 255)

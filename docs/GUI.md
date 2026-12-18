@@ -134,7 +134,7 @@ sequenceDiagram
     C-->>G: Meldung in der Statusleiste
 ```
 
-Der neue Bereich gilt sofort, aber nur bis die Anwendung beendet wird. Beim nächsten Start gilt für Blau wieder der Standard aus `config.py`, Grün muss neu kalibriert werden. Ob es geklappt hat, steht in der Statusleiste, bei Blau erscheint außerdem der Auto-Punkt. Wie der Bereich berechnet wird, steht unter [Auto-Tracking](Perception_Auto_Tracking.md).
+Der neue Bereich gilt sofort, aber nur bis die Anwendung beendet wird. Beim nächsten Start gilt wieder der Standard aus `config.py`. Ob es geklappt hat, steht in der Statusleiste, bei Blau erscheint außerdem der Auto-Punkt. Wie der Bereich berechnet wird, steht unter [Auto-Tracking](Perception_Auto_Tracking.md).
 
 ### Statusleiste
 

@@ -14,8 +14,8 @@ Ablauf pro Bild (find_car):
   4. Der Punkt liegt höher als die Bahn und erscheint deshalb zum Bildrand hin nach außen
      verschoben. Die Position wird auf die Stelle der Bahn direkt darunter zurückgerechnet.
 
-Der Standard für den HSV-Farbbereich steht in config.py. Bei anderem Licht berechnet
-calculate_dot_hsv_range() ihn neu aus einem Klick auf den Punkt, das gilt bis zum Neustart.
+Der Standard für die HSV-Farbbereiche steht in config.py. Bei anderem Licht berechnet
+calculate_dot_hsv_range() sie neu aus einem Klick auf den Punkt, das gilt bis zum Neustart.
 Ein zweiter, grüner Punkt lässt sich bisher nur kalibrieren, gesucht wird er noch nicht.
 """
 
@@ -63,11 +63,10 @@ class DiffTracker:
         self.reference_alpha = reference_alpha
         # Schutzkreis ums Auto (px im Originalbild), muss das ganze Auto abdecken
         self.protect_radius = protect_radius
-        # Farbbereich (unten, oben) pro Punkt, ändert sich nur beim Kalibrieren. Blau startet mit dem
-        # Standard. Für Grün gibt es noch keinen, deshalb None bis zum ersten Kalibrieren.
+        # Farbbereich (unten, oben) pro Punkt, startet mit dem Standard und ändert sich nur beim Kalibrieren
         self.dot_hsv_ranges = {
             "blue": (config.BLUE_DOT_HSV_LOW, config.BLUE_DOT_HSV_HIGH),
-            "green": None,
+            "green": (config.GREEN_DOT_HSV_LOW, config.GREEN_DOT_HSV_HIGH),
         }
         self.reference: np.ndarray | None = None  # uint8, zum Vergleichen
         # float32-Kopie fürs Nachführen: kleine Änderungen (alpha * Differenz < 0.5)

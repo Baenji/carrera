@@ -169,8 +169,8 @@ class Perception:
     def calibrate_dot(self, frame: np.ndarray, click_position: tuple[int, int], color: str) -> bool:
         """Passt den Farbbereich eines Punkts an die angeklickte Stelle an. False, wenn die Farbe dort fehlt.
 
-        color: "blue" oder "green". Der neue Bereich steht nur im Tracker. Nach einem Neustart gilt für
-        Blau wieder der aus config.py und für Grün keiner.
+        color: "blue" oder "green". Der neue Bereich steht nur im Tracker. Nach einem Neustart gilt
+        wieder der aus config.py.
         """
         hsv_range = car_tracker.calculate_dot_hsv_range(frame, click_position, color)
         if hsv_range is None:
