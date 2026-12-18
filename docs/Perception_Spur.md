@@ -183,7 +183,7 @@ Vom Auto des Besuchers braucht es nur die Rundenzeiten, also den Moment, in dem 
 - In Kurven ist der Anteil der Runde dadurch etwas verzerrt, weil innen und außen verschieden lang sind. Für die Rundenzeit spielt das keine Rolle, gezählt wird nur der Sprung von fast 1 auf fast 0.
 - An der Startlinie stimmt er genau: Das Startteil ist gerade, das Lot steht dort senkrecht auf beiden Spuren. Der Nullpunkt kommt vom Anfang des Startteils zwischen den Spuren, beide Autos haben also dieselbe Startlinie.
 - Ohne eigene Spurlänge gibt es keine mm und keine Geschwindigkeit, nur den Anteil der Runde ab Start (`calculate_lap_fraction`).
-- Rundenzeiten misst die Steuerung mit `LapTimer` (`src/lap_timer.py`), für beide Autos gleich.
+- Rundenzeiten misst die Steuerung mit `LapTimer` (`src/lap_timer.py`), siehe [GUI](GUI.md#statuswerte).
 
 ### Stellschrauben
 
@@ -199,4 +199,4 @@ Vom Auto des Besuchers braucht es nur die Rundenzeiten, also den Moment, in dem 
 
 - Der Faktor mm pro px gilt nur im Mittel über die Runde. Wo das Objektiv das Bild zum Rand hin staucht, zeigt die Geschwindigkeit etwas zu wenig an, an anderen Stellen etwas zu viel.
 - Hat eine Strecke eine Kreuzung, ist direkt an der Kreuzung nicht eindeutig, welcher Abschnitt am nächsten liegt.
-- Player-Car: Liegt irgendwo ein anderer Streckenabschnitt näher als die Nachbarspur, kann sein Fußpunkt dort springen. Als Überfahrt zählt aber nur ein Rücksprung um mehr als eine halbe Runde, und eine Runde muss mindestens 0,5 s dauern.
+- Player-Car: Liegt irgendwo ein anderer Streckenabschnitt näher als die Nachbarspur, kann sein Fußpunkt dort springen. Als Überfahrt zählt aber nur ein Rücksprung um mehr als eine halbe Runde, und eine Runde endet nur, wenn das Auto in allen vier Sektoren gesehen wurde (siehe [GUI](GUI.md#statuswerte)).

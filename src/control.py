@@ -96,9 +96,11 @@ class Telemetry:
     worker_running: bool  # False nach einem unerwarteten Fehler, dann hilft nur ein Neustart
     message: str  # letzte Meldung, z. B. ein Fehler beim Einrichten, sonst ""
     model_name: str  # Dateiname des geladenen Modells
-    last_lap_seconds: float | None  # letzte vollständige Runde beim Fahren, None vor der ersten
-    best_lap_seconds: float | None  # beste Runde seit dem Start, Modellwechsel oder Einrichten
-    # Player-Car, nur mit config.TRACK_PLAYER_CAR. Gemessen in jedem Befehl, nicht nur beim Fahren.
+    # Rundenzeiten, nur beim Fahren gemessen und bei jeder neuen Fahrt zurückgesetzt. None vor der
+    # ersten vollständigen Runde.
+    last_lap_seconds: float | None
+    best_lap_seconds: float | None
+    # Player-Car, nur mit config.TRACK_PLAYER_CAR. Ein Crash zählt zur Rundenzeit.
     player_last_lap_seconds: float | None
     player_best_lap_seconds: float | None
 
@@ -129,9 +131,9 @@ class Controller:
         self.crash_detector = CrashDetector()
         self.frame_times: deque[float] = deque()  # Zeitpunkte der Bilder im fps-Fenster
         self.fps = 0
-        # Rundenzeiten: Modellauto nur beim Fahren (drive), Player-Car bei jedem Bild (publish)
+        # Rundenzeiten, nur beim Fahren (drive). Beim Player-Car zählt ein Crash zur Rundenzeit.
         self.model_lap_timer = LapTimer()
-        self.player_lap_timer = LapTimer()
+        self.player_lap_timer = LapTimer(keep_lap_on_dropout=True)
         # Training auf der echten Bahn: Übergabe zwischen Worker und Env (siehe train)
         self.training_snapshots: queue.Queue[Snapshot] = queue.Queue()
         self.training_throttles: queue.Queue[int] = queue.Queue()
@@ -209,7 +211,6 @@ class Controller:
         self.model = model
         self.model_file = model_file
         self.message = f"Modell {model_file.name} geladen."
-        self.model_lap_timer.reset()  # die Zeiten des alten Modells gelten nicht mehr
 
     # Für das Env im Trainings-Thread (real_training/environment.py)
 
@@ -285,11 +286,8 @@ class Controller:
         self.throttle = throttle
 
     def publish(self, snapshot: Snapshot) -> None:
-        """Hängt Throttle und Crash an, misst die Runden des Player-Cars, zählt fps und legt den
-        fertigen Snapshot fürs Frontend ab."""
+        """Hängt Throttle und Crash an, zählt fps und legt den fertigen Snapshot fürs Frontend ab."""
         snapshot.throttle = self.throttle
-        # In jedem Befehl: Der Besucher kann auch fahren, während das Modell steht
-        self.player_lap_timer.update(snapshot.time_seconds, snapshot.player_car_lap_fraction)
         # Die Crash-Erkennung prüft nur, solange das Modell fährt oder eine Trainingsepisode läuft.
         # Sonst bleibt nur ein schon erkannter Crash im Snapshot, damit das Frontend ihn nach dem
         # Anhalten weiter anzeigt.
@@ -305,11 +303,6 @@ class Controller:
         # Eine Zuweisung: Das Frontend sieht den alten oder den neuen Snapshot, nie einen halben.
         # Danach wird er nicht mehr verändert.
         self.latest_snapshot = snapshot
-
-    def reset_lap_times(self) -> None:
-        """Vergisst die Rundenzeiten beider Autos."""
-        self.model_lap_timer.reset()
-        self.player_lap_timer.reset()
 
     def new_command_waiting(self) -> bool:
         """True, sobald ein neuer Befehl in der Queue liegt. Jeder Befehl prüft das pro Bild."""
@@ -338,7 +331,6 @@ class Controller:
             if snapshot.time_seconds > end_time:
                 raise TrackError(f"Runde nicht innerhalb von {LAP_TIMEOUT_SECONDS:.0f} s geschlossen.")
         self.message = "Strecke eingerichtet."
-        self.reset_lap_times()  # auf einer neuen Strecke gelten die alten Zeiten nicht mehr
 
     def calibrate_dot(self) -> None:
         """Passt den Farbbereich des blauen oder pinken Punkts ans Licht an. Dauert nur einen Moment,
@@ -379,7 +371,10 @@ class Controller:
         holen, als Throttle senden."""
         tag_list, lane = self.perception.get_track_layout()
         lane_length_mm = track_parts.calculate_lane_length(tag_list, lane)
-        self.model_lap_timer.start_new_run()  # die Runde, in der das Auto gerade steht, zählt nicht
+        # Jede Fahrt ist ein neues Rennen: Zeiten beider Autos vergessen. Gemessen wird erst ab der
+        # ersten Überfahrt der Startlinie, die Runde, in der die Autos gerade stehen, zählt nicht.
+        self.model_lap_timer.reset()
+        self.player_lap_timer.reset()
         for snapshot in generate_states(self.perception):
             # Kein State, wenn das Auto nicht erkannt ist, aber auch im ersten Bild danach und
             # direkt nach dem Start: Für die Geschwindigkeit braucht es mindestens zwei Bilder.
@@ -394,6 +389,7 @@ class Controller:
             # Kein State: Auto nicht erkannt oder noch keine Geschwindigkeit, die Runde zählt dann nicht
             lap_fraction = None if snapshot.state is None else snapshot.position_mm / lane_length_mm
             self.model_lap_timer.update(snapshot.time_seconds, lap_fraction)
+            self.player_lap_timer.update(snapshot.time_seconds, snapshot.player_car_lap_fraction)
             self.publish(snapshot)  # prüft auch auf einen Crash
             if snapshot.crash is not None:
                 # Anhalten wie mit stop(), aber ohne die Queue: run_worker setzt das Gas auf 0 und

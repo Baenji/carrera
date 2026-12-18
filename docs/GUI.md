@@ -89,11 +89,28 @@ Unten links liegen die Messwerte als halbdurchsichtiger Kasten über dem Bild, w
 | fps | wie viele Bilder die Steuerung pro Sekunde verarbeitet, nicht wie viele die GUI anzeigt |
 | throttle | was zuletzt an den Arduino ging, 0 bis 100 |
 | lap (s) | Zeit der letzten vollständigen Runde beim Fahren |
-| best (s) | beste Runde seit dem Start der GUI, dem letzten Modellwechsel oder dem letzten Einrichten der Strecke |
+| best (s) | beste Runde der aktuellen Fahrt, also seit dem letzten ▶ |
 | player | nur mit `TRACK_PLAYER_CAR`: grün „found“, wenn der pinke Punkt im letzten Bild erkannt wurde, sonst rot „not found“ |
-| player lap (s), player best (s) | nur mit `TRACK_PLAYER_CAR`: Rundenzeiten des Player-Cars. Gemessen wird immer, nicht nur beim Fahren, denn der Besucher kann auch fahren, während das Modell steht. Ein Modellwechsel löscht sie nicht, das Einrichten der Strecke schon |
+| player lap (s), player best (s) | nur mit `TRACK_PLAYER_CAR`: dasselbe für das Player-Car |
 
-Die Rundenzeiten misst der Controller, nicht die GUI. Er sieht jedes Kamerabild und misst deshalb auf etwa 17 ms genau, die GUI sähe nur jedes zweite. Die angefangene erste Runde einer Fahrt zählt nicht, ebenso eine Runde, in der das Auto zwischendurch nicht erkannt war. Nach einem Abflug wird es vielleicht woanders wieder eingesetzt, und dann stimmt die Zeit nicht.
+Die Rundenzeiten misst der Controller, nicht die GUI. Er sieht jedes Kamerabild und misst deshalb auf etwa 17 ms genau, die GUI sähe nur jedes zweite. Gemessen wird nur beim Fahren. Jedes ▶ ist ein neues Rennen und setzt die Zeiten beider Autos zurück.
+
+Gemessen wird erst ab der ersten Überfahrt der Startlinie. Sonst wäre das Stück vom Losfahren bis zum Start, oft nur ein paar Zehntelsekunden, gleich die Bestzeit. Die Autos sollten deshalb kurz vor dem Start losfahren. Wer knapp dahinter steht, fährt erst eine ganze Runde ohne Zeit.
+
+Bei einem Aussetzer unterscheiden sich die beiden Autos:
+
+- Modellauto: Eine Runde, in der es zwischendurch nicht erkannt war, zählt nicht. Einen echten Abflug erkennt die Crash-Erkennung und hält die Fahrt an, ein Aussetzer ist also ein Erkennungsfehler.
+- Player-Car: Die Runde läuft weiter. Fliegt es ab und setzt der Besucher es wieder ein, gehört die Zeit dafür zur Runde, wie bei einem echten Rennen.
+
+Damit das Wiedereinsetzen keine Runde abkürzt, ist die Runde in vier gleich lange Sektoren geteilt, wie im Rennsport. Eine Überfahrt der Startlinie beendet die Runde nur, wenn das Auto seit dem Rundenstart in allen vier Sektoren gesehen wurde. Sonst wird sie ignoriert, und die Uhr läuft weiter.
+
+| Fall | Ergebnis |
+| --- | --- |
+| Crash kurz vor der Startlinie, hinter ihr wieder eingesetzt | Runde zählt, die Zeit fürs Wiedereinsetzen gehört dazu |
+| Crash kurz nach der Startlinie, vor ihr wieder eingesetzt | die nächste Überfahrt zählt nicht, die Runde endet erst eine Runde später. Der Crash kostet also eine Runde |
+| Auto per Hand über die Startlinie gesetzt oder getragen | wird ignoriert |
+
+Ohne Sektoren hätte im zweiten und dritten Fall schon das kurze Stück bis zur Startlinie als Runde gezählt, mit unrealistisch kurzer Zeit. So kann Wiedereinsetzen eine Runde nur länger machen, nie kürzer.
 
 Fehlt ein Wert, steht dort „-“, zum Beispiel die Geschwindigkeit, solange das Auto nicht erkannt ist, oder die Position in mm ohne eingerichtete Strecke. Eine 0 würde dagegen behaupten, das Auto stehe.
 
