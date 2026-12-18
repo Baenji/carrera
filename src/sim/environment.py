@@ -12,6 +12,7 @@ FAHRPHYSIK_DATEI = Path(__file__).parents[2] / "experiments" / "driving_physics"
 # (Throttle -> Auto -> Kamerabild -> State)
 LATENZ_S = 0.11
 RANDOMIZATION_RANGE = 0.1
+LETZTE_GASWERTE = 7
 
 
 class CarreraEnv(gym.Env):
@@ -43,10 +44,10 @@ class CarreraEnv(gym.Env):
         self._speed = 0.0 
 
         # Define what the agent can observe (Input des Netzes)
-        # Ende zur aktuellen Kurve, Distanz zur nächsten Kurve, Geschwindigkeit, (vielleicht später noch letzte Aktion)
-        # Box-Space: 3 normierte Werte zwischen 0 und 1
+        # Ende zur aktuellen Kurve, Distanz zur nächsten Kurve, Geschwindigkeit
+        # Box-Space: 3 + letzte Gaswerte normierte zwischen 0 und 1
         self.observation_space = spaces.Box(
-            low=0.0, high=1.0, shape=(3,), dtype=np.float32
+            low=0.0, high=1.0, shape=(3 + LETZTE_GASWERTE,), dtype=np.float32
         )
 
         # Quasi Output des Netzes
@@ -58,12 +59,7 @@ class CarreraEnv(gym.Env):
         self.max_steps = round(20/self.dt) # Dadurch wird festgelegt, das eine Episode immer 20sek lang ist -> mit 2 m/s ca 10 Runden 
         self.latenz_schritte = round(LATENZ_S / self.dt) # Entspricht rund 7 Schritten bei 1/60 als dt
         self.v_max = 3400 # Maximal Geschwindigkeit die das Auto erreichen kann 
-<<<<<<< Updated upstream
         self.d_max = 1350 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann
-        self.v_crash = 2000 # Auto crasht auf der echten Bahn sobald v_crash >= 2000
-=======
-        self.d_max = 1260 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann
->>>>>>> Stashed changes
 
         werte = json.load(open(FAHRPHYSIK_DATEI))
         self.throttle_consts = [tuple(werte["k_und_t"][str(gas)]) for gas in range(101)] # K T Paare
@@ -86,6 +82,10 @@ class CarreraEnv(gym.Env):
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
+
+        # am Anfang kein Gas
+        self._letzte_gaswerte = deque([0.0] * LETZTE_GASWERTE, maxlen=LETZTE_GASWERTE)
+
         # Track len enthält die gesammtlänge der Strecke 
         # np_random.uniform setzt die pos gleichverteilt auf Werte in diesem Wertebereich
         # über np.searchsorted lässt sich später wieder auf das tatsächliche streckensegment schließen
@@ -102,7 +102,7 @@ class CarreraEnv(gym.Env):
         self.step_count = 0
         self._obs_puffer = deque([self._get_obs()] * (self.latenz_schritte + 1),
                          maxlen=self.latenz_schritte + 1)
-        return self._obs_puffer[0], {}
+        return np.concatenate([self._obs_puffer[0], self._letzte_gaswerte]).astype(np.float32), {}
 
     def _update_distances(self):
         idx = int(np.searchsorted(self.seg_start, self._pos, side="right") - 1) # Aus der Position wird das Segment herausgefunden
@@ -131,6 +131,9 @@ class CarreraEnv(gym.Env):
         truncated = False
         #Aktion umrechnen wie ich mich bewegen muss 
         throttle = (float(action[0]) + 1 ) / 2 * 100
+
+        # Gaswert merken
+        self._letzte_gaswerte.append(throttle / 100)
 
         # Parameter für PT1-Glied auswählen
         K,T = self.throttle_consts[int(round(throttle))] # Listenindex muss ein Integer sein (0..100)
@@ -172,7 +175,7 @@ class CarreraEnv(gym.Env):
             reward += -10 # entspricht ca. 50-100 Schritten Fahrt; zusätzlich entgehen die restlichen Rewards der Episode
 
         self._obs_puffer.append(self._get_obs())   # neuester rein, ältester fällt wegen maxlen raus
-        return self._obs_puffer[0], reward, terminated, truncated, {}
+        return np.concatenate([self._obs_puffer[0], self._letzte_gaswerte]).astype(np.float32), reward, terminated, truncated, {}
 
 
 
