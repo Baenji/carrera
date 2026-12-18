@@ -18,11 +18,11 @@ class CarreraEnv(gym.Env):
     def __init__(self, layout: str = "1 3 R R L 3 L R R 3 1 R 3 3 3 R"):
         
         # Streckensegmente werden durch (Länge, Radius) angegeben
-        # Geraden: kurz (1), mittel (2), lang (3); Kurven: Linkskurve (L, außen), Rechtskurve (R, innen)
+        # Geraden: kurz (1), mittel (2), lang (3); Kurven: Linkskurve (L), Rechtskurve (R)
         self.TEILE = {
          "3": (342.0, 0.0), "1": (114.0, 0.0), "2": (171.0, 0.0),
-         "R": (226.2, 226.2),
-         "L": (315.7, 315.7)
+         "L": (226.2, 226.2),
+         "R": (315.7, 315.7)
          }
 
         # Wie schaut unsere Strecke aus basiernd auf den definierten Segmenten in self.TEILE
@@ -57,7 +57,7 @@ class CarreraEnv(gym.Env):
         self.max_steps = round(20/self.dt) # Dadurch wird festgelegt, das eine Episode immer 20sek lang ist -> mit 2 m/s ca 10 Runden 
         self.latenz_schritte = round(LATENZ_S / self.dt) # Entspricht rund 7 Schritten bei 1/60 als dt
         self.v_max = 3400 # Maximal Geschwindigkeit die das Auto erreichen kann 
-        self.d_max = 1260 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann
+        self.d_max = 1350 # Wie hoch die Distanz zur nächsten Kurve maximal sein kann
         self.v_crash = 2000 # Auto crasht auf der echten Bahn sobald v_crash >= 2000
 
         werte = json.load(open(FAHRPHYSIK_DATEI))

@@ -6,7 +6,7 @@ Parameter der Algorithmen (Schwellwerte, Glättung usw.) bleiben in ihren Module
 # Spur, auf der das Modell fährt, in Fahrtrichtung gesehen: "links" oder "rechts".
 # Wird beim Einrichten der Strecke in track_map.json übernommen, weil das Polygon auf genau dieser
 # Spur aufgenommen wird. Nach einer Änderung die Strecke neu einrichten.
-LANE = "rechts"
+LANE = "links"
 
 # Kamera: Pfad, Index oder Name. None = Logitech Brio suchen
 CAMERA_DEVICE = None
