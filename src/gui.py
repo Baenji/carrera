@@ -67,7 +67,9 @@ COMMAND_NAMES = {
     "set_up_track": "Strecke wird eingerichtet",
     "drive_to_start": "Fährt zum Start",
     "train": "Training",
+    "calibrate_dot": "Punkt wird kalibriert",
 }
+CALIBRATION_DOT_NAMES = {"blue": "blauen", "green": "grünen"}  # Punkte, die sich kalibrieren lassen
 STYLE_SHEET = """
 QPushButton { font-size: 18px; padding: 6px 16px; }
 QPushButton#panel { padding: 0; }
@@ -158,14 +160,30 @@ class MainWindow(QMainWindow):
             "Nach einem Crash das Auto wieder auf die Spur setzen."
         )
         self.train_button.clicked.connect(controller.start_training)
+        # Ein Knopf pro Punkt. Er bleibt gedrückt, bis der Klick ins Kamerabild kommt. Ohne ihn würde
+        # jeder Klick ins Bild aus Versehen die Farbe verstellen.
+        self.calibrate_buttons = {}
+        for color, dot_name in CALIBRATION_DOT_NAMES.items():
+            button = QPushButton(f"Calibrate {color}")
+            button.setCheckable(True)
+            button.setToolTip(f"Farbe des {dot_name} Punkts ans Licht anpassen: danach auf den Punkt klicken")
+            button.toggled.connect(lambda active, pressed=button: self.show_calibration_mode(pressed, active))
+            self.calibrate_buttons[color] = button
         button_row = QHBoxLayout()
-        for button in (self.drive_button, self.rescan_button, self.back_to_start_button, self.train_button):
+        for button in (
+            self.drive_button,
+            self.rescan_button,
+            self.back_to_start_button,
+            self.train_button,
+            *self.calibrate_buttons.values(),
+        ):
             button_row.addWidget(button)
         button_row.addStretch()
 
         # Kamerabild mit den Ebenen darüber. Maus aus, damit niemand das Bild aus Versehen verschiebt.
         pg.setConfigOptions(imageAxisOrder="row-major")  # Bilder als [Zeile, Spalte] wie bei OpenCV
-        graphics = pg.GraphicsLayoutWidget()
+        graphics = self.graphics = pg.GraphicsLayoutWidget()
+        graphics.scene().sigMouseClicked.connect(self.calibrate_at_click)
         graphics.ci.setContentsMargins(0, 0, 0, 0)
         self.view = graphics.addViewBox(lockAspect=True, invertY=True, enableMouse=False, enableMenu=False)
         self.camera_image = pg.ImageItem()
@@ -211,6 +229,7 @@ class MainWindow(QMainWindow):
         panel_layout = QVBoxLayout(self.side_panel)
         panel_layout.addWidget(QLabel("Visuals", objectName="heading"))
         checkboxes = {}
+        self.layers = []  # (Ebene, Checkbox), um beim Kalibrieren alle Ebenen kurz auszublenden
         for name, item, legend, visible in (
             ("Tracking-Polygon", self.lane_curve, None, True),
             ("Auto-Punkt", self.car_point, None, True),
@@ -229,6 +248,7 @@ class MainWindow(QMainWindow):
                 checkbox.toggled.connect(legend.setVisible)
             panel_layout.addWidget(checkbox)
             checkboxes[name] = checkbox
+            self.layers.append((item, checkbox))
         self.heatmap_checkboxes = [
             checkboxes[name]
             for name in ("Heatmap Throttle", "Heatmap Geschwindigkeit", "Heatmap Geschwindigkeit korrigiert")
@@ -274,6 +294,32 @@ class MainWindow(QMainWindow):
             self.controller.stop()
         else:
             self.controller.start_driving()
+
+    def get_calibration_color(self) -> str | None:
+        """Welcher Punkt gerade kalibriert wird, also wessen Knopf gedrückt ist. None ohne Kalibrieren."""
+        for color, button in self.calibrate_buttons.items():
+            if button.isChecked():
+                return color
+        return None
+
+    def show_calibration_mode(self, pressed_button: QPushButton, active: bool) -> None:
+        """Beim Kalibrieren sind die Ebenen aus, sonst verdecken Auto-Punkt und Spur den Punkt."""
+        if active:  # immer nur ein Punkt zur Zeit
+            for button in self.calibrate_buttons.values():
+                if button is not pressed_button:
+                    button.setChecked(False)
+        for item, checkbox in self.layers:
+            item.setVisible(checkbox.isChecked() and not active)
+        self.graphics.setCursor(Qt.CrossCursor if active else Qt.ArrowCursor)
+
+    def calibrate_at_click(self, event) -> None:
+        """Klick ins Kamerabild, zählt nur nach Calibrate: gibt die Stelle an den Controller weiter."""
+        color = self.get_calibration_color()
+        if color is None:
+            return
+        position = self.view.mapSceneToView(event.scenePos())  # Fensterkoordinaten -> Pixel im Kamerabild
+        self.controller.start_dot_calibration((int(position.x()), int(position.y())), color)
+        self.calibrate_buttons[color].setChecked(False)  # blendet auch die Ebenen wieder ein
 
     def show_only_heatmap(self, checkbox: QCheckBox) -> None:
         """Alle Heatmaps liegen auf derselben Linie, die obere würde die anderen verdecken. Wird eine
@@ -411,6 +457,10 @@ class MainWindow(QMainWindow):
         self.rescan_button.setEnabled(can_move_car and not self.is_busy)
         self.back_to_start_button.setEnabled(can_move_car and track_ready and not self.is_busy)
         self.train_button.setEnabled(can_move_car and track_ready and not self.is_busy)
+        for button in self.calibrate_buttons.values():
+            button.setEnabled(telemetry.worker_running and telemetry.snapshot is not None and not self.is_busy)
+            if self.is_busy:  # z. B. ▶ statt Klick auf den Punkt: Kalibrieren abbrechen
+                button.setChecked(False)
         self.update_model_box(telemetry)
 
     def update_model_box(self, telemetry: Telemetry) -> None:
@@ -426,7 +476,11 @@ class MainWindow(QMainWindow):
     def update_status_bar(self, telemetry: Telemetry) -> None:
         if telemetry.worker_running:
             self.message_label.setStyleSheet("")
-            self.message_label.setText(telemetry.message)
+            color = self.get_calibration_color()
+            if color is None:
+                self.message_label.setText(telemetry.message)
+            else:
+                self.message_label.setText(f"Auf den {CALIBRATION_DOT_NAMES[color]} Punkt klicken.")
         else:
             self.message_label.setStyleSheet(f"color: {NOT_FOUND_COLOR}")
             self.message_label.setText(f"{telemetry.message}. Details im Terminal, bitte neu starten.")

@@ -166,5 +166,19 @@ class Perception:
                 frame, now, position_px, position_mm, speed_mm_per_s, distance_to_lane_px=distance_to_lane_px
             )
 
+    def calibrate_dot(self, frame: np.ndarray, click_position: tuple[int, int], color: str) -> bool:
+        """Passt den Farbbereich eines Punkts an die angeklickte Stelle an. False, wenn die Farbe dort fehlt.
+
+        color: "blue" oder "green". Der neue Bereich steht nur im Tracker. Nach einem Neustart gilt für
+        Blau wieder der aus config.py und für Grün keiner.
+        """
+        hsv_range = car_tracker.calculate_dot_hsv_range(frame, click_position, color)
+        if hsv_range is None:
+            return False
+        self.tracker.dot_hsv_ranges[color] = hsv_range
+        print(f"[auto] Punkt {color} kalibriert: HSV {hsv_range[0]} bis {hsv_range[1]}")
+        self.tracker.forget_reference_at(click_position)  # damit das Auto auch im Stand sofort erkannt wird
+        return True
+
     def close(self) -> None:
         self.camera.release()

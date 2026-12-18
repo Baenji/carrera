@@ -13,6 +13,10 @@ Ablauf pro Bild (find_car):
      und neue Gegenstände nach kurzer Zeit von selbst, das Auto brennt aber nicht ein.
   4. Der Punkt liegt höher als die Bahn und erscheint deshalb zum Bildrand hin nach außen
      verschoben. Die Position wird auf die Stelle der Bahn direkt darunter zurückgerechnet.
+
+Der Standard für den HSV-Farbbereich steht in config.py. Bei anderem Licht berechnet
+calculate_dot_hsv_range() ihn neu aus einem Klick auf den Punkt, das gilt bis zum Neustart.
+Ein zweiter, grüner Punkt lässt sich bisher nur kalibrieren, gesucht wird er noch nicht.
 """
 
 from __future__ import annotations
@@ -23,6 +27,18 @@ import numpy as np
 import config
 
 MIN_DOT_AREA = 15  # px: Mindestanzahl blauer Pixel, damit einzelne Rauschpixel nicht als Punkt zählen
+
+# Kalibrieren per Klick: Im Umkreis des Klicks zählt alles zum Punkt, was grob blau bzw. grob
+# grün ist. Die Bereiche (unten, oben) sind absichtlich weit, sie müssen bei jedem Licht passen.
+CLICK_RADIUS_PX = 8  # der Punkt ist etwa 12 px breit, so darf der Klick etwas daneben liegen
+ROUGH_HSV_RANGES = {
+    "blue": ((85, 60, 20), (140, 255, 255)),
+    "green": ((40, 60, 20), (84, 255, 255)),
+}
+# Puffer um die gemessene Farbe, weil der Punkt nicht überall auf der Strecke gleich aussieht
+HUE_TOLERANCE = 10
+MIN_SATURATION_FACTOR = 0.6  # so viel der gemessenen Sättigung reicht noch
+MIN_VALUE_FACTOR = 0.4  # bei der Helligkeit mehr Puffer, Schatten ändern vor allem sie
 
 
 class DiffTracker:
@@ -47,6 +63,12 @@ class DiffTracker:
         self.reference_alpha = reference_alpha
         # Schutzkreis ums Auto (px im Originalbild), muss das ganze Auto abdecken
         self.protect_radius = protect_radius
+        # Farbbereich (unten, oben) pro Punkt, ändert sich nur beim Kalibrieren. Blau startet mit dem
+        # Standard. Für Grün gibt es noch keinen, deshalb None bis zum ersten Kalibrieren.
+        self.dot_hsv_ranges = {
+            "blue": (config.BLUE_DOT_HSV_LOW, config.BLUE_DOT_HSV_HIGH),
+            "green": None,
+        }
         self.reference: np.ndarray | None = None  # uint8, zum Vergleichen
         # float32-Kopie fürs Nachführen: kleine Änderungen (alpha * Differenz < 0.5)
         # würden in uint8 weggerundet und das Referenzbild würde sich nie bewegen
@@ -125,15 +147,61 @@ class DiffTracker:
         )
         self.reference = cv2.convertScaleAbs(self.reference_float)
 
+    def forget_reference_at(self, position: tuple[int, int]) -> None:
+        """Macht das Referenzbild an dieser Stelle schwarz, dann gilt dort alles als neu.
 
-def find_blue_dot(frame: np.ndarray, diff_mask: np.ndarray) -> tuple[int, int] | None:
+        Nach dem Kalibrieren nötig: Solange der Punkt nicht erkannt war, gab es keinen Schutzkreis,
+        und das stehende Auto ist ins Referenzbild eingebrannt. Ohne das Löschen würde es erst
+        wieder erkannt, sobald es losfährt.
+        """
+        center = (int(position[0] * self.scale), int(position[1] * self.scale))
+        radius = int(2 * CLICK_RADIUS_PX * self.scale)  # doppelt: der Klick kann am Rand des Punkts liegen
+        cv2.circle(self.reference_float, center, radius, (0, 0, 0), -1)
+        self.reference = cv2.convertScaleAbs(self.reference_float)
+
+
+def calculate_dot_hsv_range(
+    frame: np.ndarray, click_position: tuple[int, int], color: str
+) -> tuple[tuple[int, int, int], tuple[int, int, int]] | None:
+    """Berechnet den HSV-Bereich (unten, oben) des Punkts aus einem Klick darauf.
+
+    color: "blue" oder "green", welcher Punkt angeklickt wurde.
+    Nimmt die Pixel rund um den Klick, die grob diese Farbe haben, davon den Median pro Kanal, und
+    legt einen Puffer darum. Gibt None zurück, wenn die Farbe dort fehlt, z. B. bei einem Klick daneben.
+    """
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    click_mask = np.zeros(frame.shape[:2], np.uint8)
+    cv2.circle(click_mask, click_position, CLICK_RADIUS_PX, 255, -1)
+    rough_hsv_low, rough_hsv_high = ROUGH_HSV_RANGES[color]
+    rough_color_mask = cv2.inRange(hsv, rough_hsv_low, rough_hsv_high)
+    dot_pixels = hsv[cv2.bitwise_and(rough_color_mask, click_mask) > 0]  # eine Zeile (H, S, V) pro Pixel
+    if len(dot_pixels) < MIN_DOT_AREA:
+        return None
+    hue, saturation, value = np.median(dot_pixels, axis=0)
+    hsv_low = (
+        int(hue - HUE_TOLERANCE),
+        int(saturation * MIN_SATURATION_FACTOR),
+        int(value * MIN_VALUE_FACTOR),
+    )
+    # Nach oben sind S und V offen: kräftiger oder heller als gemessen ist immer noch der Punkt
+    hsv_high = (int(hue + HUE_TOLERANCE), 255, 255)
+    return hsv_low, hsv_high
+
+
+def find_blue_dot(
+    frame: np.ndarray,
+    diff_mask: np.ndarray,
+    hsv_low: tuple[int, int, int],
+    hsv_high: tuple[int, int, int],
+) -> tuple[int, int] | None:
     """Gibt den Mittelpunkt des blauen Punkts in px zurück oder None.
 
     frame:     BGR-Bild in Originalauflösung. Nicht verkleinern, der Punkt ist nur wenige Pixel groß.
     diff_mask: Differenzmaske vom DiffTracker in derselben Auflösung
+    hsv_low, hsv_high: Farbbereich des Punkts
     """
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)  # Bild von BGR in HSV umwandeln
-    blue_mask = cv2.inRange(hsv, config.BLUE_DOT_HSV_LOW, config.BLUE_DOT_HSV_HIGH)
+    blue_mask = cv2.inRange(hsv, hsv_low, hsv_high)
     # Nur Blau, das nicht schon im Referenzbild war (z.B. blaue Dinge neben der Strecke)
     blue_mask = cv2.bitwise_and(blue_mask, diff_mask)  # Masken nur 0/255, Bit-UND = Pixel-UND
 
@@ -170,7 +238,8 @@ def correct_parallax(
 def find_car(tracker: DiffTracker, frame: np.ndarray) -> tuple[int, int] | None:
     """Gibt die Stelle der Bahn unter dem blauen Punkt in px zurück oder None, wenn nicht erkannt."""
     diff_mask = tracker.process(frame)
-    dot_center = find_blue_dot(frame, diff_mask)
+    hsv_low, hsv_high = tracker.dot_hsv_ranges["blue"]
+    dot_center = find_blue_dot(frame, diff_mask, hsv_low, hsv_high)
     tracker.update_reference(dot_center)
     if dot_center is None:
         return None

@@ -102,8 +102,9 @@ python gui.py
 
 In der GUI startet und stoppt ▶/■ das Fahren (■ bricht auch Einrichten und Zum Start ab), `Rescan`
 richtet die Strecke ein (das Auto fährt selbst eine langsame Runde) und `Back to start` fährt langsam
-bis kurz vor den Start. Unten links stehen die Messwerte, unten in der Statusleiste Meldungen der
-Steuerung. Der Knopf am rechten Bildrand klappt eine Seitenleiste auf, dort lassen sich Spur und
+bis kurz vor den Start. Wird das Auto bei anderem Licht nicht erkannt: Auto hinstellen, `Calibrate blue` drücken
+und auf den blauen Punkt klicken, das gilt bis zum Neustart der Anwendung. Unten links stehen die
+Messwerte, unten in der Statusleiste Meldungen der Steuerung. Der Knopf am rechten Bildrand klappt eine Seitenleiste auf, dort lassen sich Spur und
 Auto-Punkt ausblenden. Fenster schließen oder `Ctrl+C` im Terminal beendet und setzt das Gas auf 0.
 
 Training und Auswertung der Modelle sind in `src/sim/readme.md` beschrieben.
@@ -141,8 +142,8 @@ Mit `Ctrl+C` beenden. So sieht man, ob der State plausibel ist:
 ## Einstellungen
 
 Alles, was pro Aufbau angepasst wird, steht in `src/config.py`: Spur, Kamera und Auflösung, Kamerahöhe
-für die Parallaxe-Korrektur und der Farbbereich des blauen Punkts. Nach einer Änderung von Spur oder
-Auflösung die Strecke neu einrichten.
+für die Parallaxe-Korrektur und der Farbbereich des blauen Punkts (Standardwerte, `Calibrate blue` in der
+GUI ändert sie nicht). Nach einer Änderung von Spur oder Auflösung die Strecke neu einrichten.
 
 ## Häufige Fehler
 

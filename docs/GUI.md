@@ -1,6 +1,6 @@
 # GUI
 
-Die GUI zeigt live, was die Kamera sieht und was die Steuerung daraus macht: das Kamerabild, darüber die eingerichtete Spur und den erkannten Punkt auf dem Auto, dazu Geschwindigkeit, Position und Throttle. Über vier Knöpfe startet man das Fahren, richtet die Strecke ein, schickt das Auto zum Start oder trainiert das Modell auf der echten Bahn weiter.
+Die GUI zeigt live, was die Kamera sieht und was die Steuerung daraus macht: das Kamerabild, darüber die eingerichtete Spur und den erkannten Punkt auf dem Auto, dazu Geschwindigkeit, Position und Throttle. Über die Knöpfe startet man das Fahren, richtet die Strecke ein, schickt das Auto zum Start, trainiert das Modell auf der echten Bahn weiter oder passt die Farben der Punkte ans Licht an.
 
 Die GUI kennt dabei nur den Controller. Sie gibt ihm Befehle und fragt regelmäßig seinen letzten Stand ab. Kamera, Modell und Arduino fasst sie selbst nie an.
 
@@ -107,6 +107,7 @@ Dass der Kasten über dem Bild liegt, erledigt das Layout von Qt: Kamerabild, Ka
 | Rescan | Strecke einrichten, das Auto fährt dabei eine langsame Runde | Arduino verbunden, kein anderer Befehl läuft |
 | Back to start | langsam bis kurz vor den Start fahren | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
 | Train | geladenes Modell auf der echten Bahn weitertrainieren (siehe [Training auf der echten Bahn](Training_echte_Bahn.md)), ■ stoppt und speichert das Modell, in der Modellauswahl erscheint es nach einem Neustart der GUI | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
+| Calibrate blue, Calibrate green | nach einem Klick auf den blauen beziehungsweise grünen Punkt im Kamerabild dessen Farbbereich neu messen | Kamerabild da, kein anderer Befehl läuft, auch ohne Arduino |
 
 ▶ und ■ sind derselbe Knopf. Er zeigt ■, sobald irgendein Befehl läuft, auch beim Einrichten und beim Fahren zum Start. So hält derselbe Knopf das Auto in jeder Lage an.
 
@@ -116,9 +117,28 @@ Gesperrte Knöpfe sind ausgegraut. Ohne Arduino lässt sich so nichts anklicken,
 
 Ein Klick legt nur den Befehl beim Controller ab und kehrt sofort zurück. Ob der Befehl angekommen ist, zeigt die GUI erst beim nächsten Takt, wenn sich der laufende Befehl in der Telemetrie geändert hat.
 
+#### Kalibrieren
+
+Wird das Auto bei anderem Licht nicht mehr erkannt, drückt man Calibrate blue und klickt auf den blauen Punkt. Das Auto steht dabei still. Für den grünen Punkt gibt es Calibrate green. Er wird bisher nur kalibriert und noch nicht getrackt. Der Knopf bleibt bis zum Klick gedrückt, ein zweiter Druck bricht ab, und es ist immer höchstens einer der beiden gedrückt. Ohne den Knopf würde jeder versehentliche Klick ins Bild die Farbe verstellen. Solange er gedrückt ist, sind alle Ebenen ausgeblendet, weil sonst der Auto-Punkt den blauen Punkt verdeckt. Es sind zwei Knöpfe, damit ein Klick daneben nicht die falsche Farbe verstellt.
+
+```mermaid
+sequenceDiagram
+    actor U as Benutzer
+    participant G as GUI
+    participant C as Controller
+    participant P as Perception
+    U->>G: Calibrate blue oder green, dann Klick auf den Punkt
+    G->>C: Klickstelle in px und Farbe
+    C->>P: Farbbereich an der Stelle neu messen
+    P-->>C: kalibriert oder Farbe nicht gefunden
+    C-->>G: Meldung in der Statusleiste
+```
+
+Der neue Bereich gilt sofort, aber nur bis die Anwendung beendet wird. Beim nächsten Start gilt für Blau wieder der Standard aus `config.py`, Grün muss neu kalibriert werden. Ob es geklappt hat, steht in der Statusleiste, bei Blau erscheint außerdem der Auto-Punkt. Wie der Bereich berechnet wird, steht unter [Auto-Tracking](Perception_Auto_Tracking.md).
+
 ### Statusleiste
 
-Ganz unten steht links die letzte Meldung des Controllers, etwa „Strecke eingerichtet.“ oder warum das Einrichten fehlgeschlagen ist. Rechts stehen der laufende Befehl („Bereit“, „Fährt“, „Strecke wird eingerichtet“, „Fährt zum Start“) und ob ein Arduino verbunden ist.
+Ganz unten steht links die letzte Meldung des Controllers, etwa „Strecke eingerichtet.“ oder warum das Einrichten fehlgeschlagen ist. Rechts stehen der laufende Befehl („Bereit“, „Fährt“, „Strecke wird eingerichtet“, „Fährt zum Start“, „Training“, „Punkt wird kalibriert“) und ob ein Arduino verbunden ist.
 
 In der Skizze gibt es die Statusleiste nicht. Ohne sie gingen aber alle Meldungen verloren, und ob das Einrichten geklappt hat, sähe man nur im Terminal.
 

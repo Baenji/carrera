@@ -4,6 +4,7 @@ Das Frontend kennt nur den Controller:
   controller = Controller()
   controller.start_driving(), stop(), start_track_setup(), start_drive_to_start()
   controller.start_training()  geladenes Modell auf der echten Bahn weitertrainieren, bis stop()
+  controller.start_dot_calibration(klick, farbe)  Farbbereich des blauen oder grünen Punkts messen
   controller.get_telemetry()   etwa 30-mal pro Sekunde, aus dem GUI-Thread
   controller.load_model(datei) anderes Modell aus find_model_files(), nur wenn kein Befehl läuft
   controller.close()           beim Beenden
@@ -92,7 +93,7 @@ class Telemetry:
     snapshot: Snapshot | None  # letzter fertiger Snapshot, None vor dem ersten Bild
     lane_polygon: np.ndarray | None  # Spur in px, None ohne eingerichtete Strecke
     fps: int  # verarbeitete Bilder pro Sekunde im Worker
-    running_command: str  # "watch", "drive", "set_up_track" oder "drive_to_start"
+    running_command: str  # "watch", "drive", "set_up_track", "drive_to_start", "train" oder "calibrate_dot"
     arduino_connected: bool  # ohne Arduino gehen nur watch und das Live-Bild
     worker_running: bool  # False nach einem unerwarteten Fehler, dann hilft nur ein Neustart
     message: str  # letzte Meldung, z. B. ein Fehler beim Einrichten, sonst ""
@@ -119,6 +120,9 @@ class Controller:
         self.model_file = MODEL_FILE
         self.commands: queue.Queue[str | None] = queue.Queue()
         self.running_command = "watch"
+        # Letzter Klick zum Kalibrieren und welcher Punkt damit gemeint war
+        self.calibration_click_px: tuple[int, int] | None = None
+        self.calibration_color: str | None = None  # "blue" oder "green"
         self.throttle = 0
         self.latest_snapshot: Snapshot | None = None
         self.crash_detector = CrashDetector()
@@ -147,6 +151,12 @@ class Controller:
 
     def start_drive_to_start(self) -> None:
         self.commands.put("drive_to_start")
+
+    def start_dot_calibration(self, click_position_px: tuple[int, int], color: str) -> None:
+        """Misst die Farbe des Punkts ("blue" oder "green") an der angeklickten Stelle. Das Auto steht dabei."""
+        self.calibration_click_px = click_position_px
+        self.calibration_color = color
+        self.commands.put("calibrate_dot")
 
     def stop(self) -> None:
         self.commands.put("watch")
@@ -236,6 +246,7 @@ class Controller:
             "set_up_track": self.set_up_track,
             "drive_to_start": self.drive_to_start,
             "train": self.train,
+            "calibrate_dot": self.calibrate_dot,
         }
         try:
             while True:
@@ -350,6 +361,19 @@ class Controller:
                 raise TrackError(f"Runde nicht innerhalb von {LAP_TIMEOUT_SECONDS:.0f} s geschlossen.")
         self.message = "Strecke eingerichtet."
         self.reset_lap_times()  # auf einer neuen Strecke gelten die alten Zeiten nicht mehr
+
+    def calibrate_dot(self) -> None:
+        """Passt den Farbbereich des blauen oder grünen Punkts ans Licht an. Dauert nur einen Moment,
+        danach läuft wieder watch. Gilt nur, bis die Anwendung endet, der Standard in config.py bleibt
+        gleich. Fehlt die Farbe an der Klickstelle, bleibt der alte Bereich."""
+        dot_name = {"blue": "blauer", "green": "grüner"}[self.calibration_color]
+        calibrated = self.perception.calibrate_dot(
+            self.latest_snapshot.frame, self.calibration_click_px, self.calibration_color
+        )
+        if calibrated:
+            self.message = f"{dot_name.capitalize()} Punkt kalibriert, gilt bis zum Neustart der Anwendung."
+        else:
+            self.message = f"Dort ist kein {dot_name} Punkt. Farbbereich unverändert, bitte noch einmal versuchen."
 
     def drive_to_start(self) -> None:
         """Fährt langsam bis kurz vor den Start und hält an. Wirft TrackError ohne eingerichtete Strecke.

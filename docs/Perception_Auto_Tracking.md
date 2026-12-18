@@ -88,10 +88,10 @@ flowchart LR
 
 ### Ist das blau?
 
-- Das Bild wird in den HSV-Farbraum umgerechnet, markiert werden alle Pixel in einem festen Farbbereich.
+- Das Bild wird in den HSV-Farbraum umgerechnet, markiert werden alle Pixel in einem Farbbereich. Der Standard steht in `config.py`.
 - Warum HSV statt RGB: In RGB steckt die Helligkeit in allen drei Kanälen, wird der Punkt dunkler, ändern sich R, G und B gleichzeitig. HSV trennt Farbe und Helligkeit, ein Schatten ändert vor allem V.
 
-| Kanal | Bedeutung | Bereich für unseren Punkt |
+| Kanal | Bedeutung | Beispiel: Bereich in unserem Raum |
 |---|---|---|
 | H (Hue) | Farbton, Winkel auf dem Farbkreis | 104 bis 125 (OpenCV halbiert: etwa 208 bis 250°, Blau) |
 | S (Saturation) | Sättigung, 0 = grau | ab 90 |
@@ -99,6 +99,26 @@ flowchart LR
 
 - Volle Auflösung, weil der Punkt nur wenige Pixel groß ist. Bei halber Auflösung bliebe kaum etwas von ihm übrig.
 - Die Grenzen sind am echten Kamerabild gemessen. Den ersten, hellblauen Punkt haben wir dabei gegen einen kräftigeren getauscht, der sich deutlicher von der Umgebung abhebt.
+
+#### Kalibrieren per Klick
+
+Bei anderem Licht sieht der Punkt für die Kamera anders aus, dann passt der Farbbereich nicht mehr. In der GUI misst ihn ein Klick auf den Punkt neu (Knopf Calibrate blue, siehe [GUI](GUI.md)).
+
+Für einen zweiten, grünen Punkt geht das genauso (Calibrate green). Sein Farbbereich wird bisher nur gemessen, gesucht wird der Punkt noch nicht. Einen Standard in `config.py` gibt es für ihn nicht.
+
+```mermaid
+flowchart LR
+    K["Klick auf<br/>den Punkt"] --> U["grob blaue oder<br/>grüne Pixel<br/>im Umkreis<br/>von 8 px"]
+    U --> M["Median<br/>von H, S und V"]
+    M --> P["Puffer<br/>darum legen"]
+    P --> R["Referenzbild an<br/>der Klickstelle<br/>löschen"]
+```
+
+- Grob blau und grob grün sind weite Bereiche, die bei jedem Licht passen sollen. So darf der Klick etwas daneben liegen, und andere Farben rund um den Punkt zählen nicht mit. Fehlt die Farbe dort fast ganz, bleibt der alte Bereich.
+- Median statt Mittelwert: Die Randpixel des Punkts sind mit der Umgebung vermischt und sollen das Ergebnis nicht verschieben.
+- Puffer: Der Punkt sieht nicht überall auf der Strecke gleich aus. H darf um 10 abweichen, S auf 60 % und V auf 40 % des gemessenen Werts fallen. V hat am meisten Luft, weil Schatten vor allem die Helligkeit ändern. Nach oben sind S und V offen.
+- Der neue Bereich gilt nur, solange die Anwendung läuft. Das Licht ist beim nächsten Mal vielleicht wieder anders, und die Standardwerte bleiben ein fester Ausgangspunkt.
+- Referenzbild löschen: Solange der Punkt nicht erkannt war, fehlte der Schutzkreis, und das stehende Auto ist Teil des Referenzbilds geworden. Ohne das Löschen würde es erst beim Losfahren wieder erkannt.
 
 ### Punkt finden
 
@@ -185,7 +205,9 @@ korrigiert = Bildmitte + (gemessen - Bildmitte) · (H - h) / H
 | Parameter | Standard | Wirkung |
 |---|---|---|
 | Schwellwert (`threshold`) | 20 | ab welcher Abweichung ein Pixel als neu gilt |
-| Blau-Bereich (`BLUE_DOT_HSV_LOW/HIGH` in `config.py`) | H 104 bis 125, S ab 90, V ab 40 | was als blau gilt, hängt vom Licht ab |
+| Blau-Bereich (`BLUE_DOT_HSV_LOW/HIGH` in `config.py`) | H 104 bis 125, S ab 90, V ab 40 | was als blau gilt, hängt vom Licht ab, Kalibrieren ersetzt ihn bis zum Neustart |
+| Umkreis des Klicks (`CLICK_RADIUS_PX`) | 8 px | wie weit der Klick beim Kalibrieren daneben liegen darf |
+| Puffer beim Kalibrieren (`HUE_TOLERANCE`, `MIN_SATURATION_FACTOR`, `MIN_VALUE_FACTOR`) | 10, 0,6, 0,4 | größer = toleranter gegen Licht, aber mehr Fremdes gilt als blau |
 | Mindestgröße Punkt (`MIN_DOT_AREA`) | 15 px | kleinere blaue Flecken gelten als Rauschen |
 | Anpassungsrate (`reference_alpha`) | 0,05 | wie schnell das Referenzbild nachzieht, 0 = aus |
 | Schutzkreis (`protect_radius`) | 70 px | muss das ganze Auto abdecken |
@@ -196,4 +218,6 @@ korrigiert = Bildmitte + (gemessen - Bildmitte) · (H - h) / H
 ## Grenzen und offene Punkte
 
 - Ein Punkt steht für ein Auto. Das Auto des Besuchers wird absichtlich ignoriert. Soll es auch getrackt werden, braucht es einen Punkt in einer anderen Farbe.
-- Der Blau-Bereich passt sich nicht ans Licht an. In einem anderen Raum, etwa beim OpenCampus, muss er neu gemessen werden.
+- Der Blau-Bereich passt sich nicht von selbst ans Licht an. In einem anderen Raum, etwa beim OpenCampus, muss man ihn per Klick neu kalibrieren.
+- Kalibriert wird an einer einzigen Stelle. Ist die Strecke sehr ungleichmäßig beleuchtet, reicht der Puffer vielleicht nicht überall.
+- Belichtung und Weißabgleich bleiben beim Kalibrieren, wie sie beim Start gesperrt wurden. Ändert sich das Licht stark, während die GUI läuft, erst neu starten, dann kalibrieren.
