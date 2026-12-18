@@ -53,7 +53,7 @@ Das Kamerabild und alles darüber liegt in einer gemeinsamen Ansicht von pyqtgra
 | Kamerabild | Bild | das aktuelle Kamerabild |
 | Tracking-Polygon | Linie, orange | die beim Einrichten aufgenommene Spur, zum ersten Punkt geschlossen |
 | Heatmap Throttle, Heatmap Geschwindigkeit, Heatmap Geschwindigkeit korrigiert | Linie, jeder Abschnitt in eigener Farbe, mit Legende, immer höchstens eine an | mittlerer Throttle des Modells beziehungsweise mittlere Geschwindigkeit über die aktuelle Fahrt, siehe [Heatmaps](GUI_Heatmap.md) |
-| Crash-Punkt | großer Punkt, rot und halb durchsichtig | wo die Crash-Erkennung den Crash verortet: bei „off_lane“ die Stelle neben der Spur, bei „not_detected“ die letzte Stelle, an der das Auto noch erkannt war, bei „no_reaction“ die Stelle, an der es stehen geblieben ist. Zum Prüfen, ob ein Crash an der richtigen Stelle erkannt wird. Den Rückblick, mit dem das Training die Strafe noch weiter zurückverlegt, zeigt er nicht. Erkannt wird nur, solange das Modell fährt. Bleibt stehen, bis der nächste Befehl kommt |
+| Crash-Punkt | großer Punkt, rot und halb durchsichtig | wo die Crash-Erkennung den Crash verortet: bei „off_lane“ die Stelle neben der Spur, bei „not_detected“ die letzte Stelle, an der das Auto noch erkannt war, bei „no_reaction“ die Stelle, an der es stehen geblieben ist. Zum Prüfen, ob ein Crash an der richtigen Stelle erkannt wird. Den Rückblick, mit dem das Training die Strafe noch weiter zurückverlegt, zeigt er nicht. Erkannt wird nur, solange das Modell fährt. Bleibt stehen, bis das Auto wieder auf der Spur steht und die Fahrt weitergeht |
 | Player-Car-Punkt | Punkt, pink mit weißem Rand | die erkannte Position des grünen Punkts auf dem Player-Car, nur mit `TRACK_PLAYER_CAR` in `config.py` |
 | Auto-Punkt | Punkt, orange mit weißem Rand | die erkannte Position des blauen Punkts, verschwindet bei „nicht erkannt“ |
 
@@ -97,10 +97,7 @@ Die Rundenzeiten misst der Controller, nicht die GUI. Er sieht jedes Kamerabild 
 
 Gemessen wird erst ab der ersten Überfahrt der Startlinie. Sonst wäre das Stück vom Losfahren bis zum Start, oft nur ein paar Zehntelsekunden, gleich die Bestzeit. Die Autos sollten deshalb kurz vor dem Start losfahren. Wer knapp dahinter steht, fährt erst eine ganze Runde ohne Zeit.
 
-Bei einem Aussetzer unterscheiden sich die beiden Autos:
-
-- Modellauto: Eine Runde, in der es zwischendurch nicht erkannt war, zählt nicht. Einen echten Abflug erkennt die Crash-Erkennung und hält die Fahrt an, ein Aussetzer ist also ein Erkennungsfehler.
-- Player-Car: Die Runde läuft weiter. Fliegt es ab und setzt der Besucher es wieder ein, gehört die Zeit dafür zur Runde, wie bei einem echten Rennen.
+Ist ein Auto nicht erkannt, läuft seine Runde weiter, bei beiden Autos. Fliegt es ab und wird wieder eingesetzt, gehört die Zeit dafür zur Runde, wie bei einem echten Rennen. Nach einem Crash des Modellautos wartet die Fahrt, bis es wieder auf der Spur steht (siehe [Crash-Erkennung](Crash_Erkennung.md)). Solange wird es nicht gemessen, damit es in der Hand keine Sektoren abhakt.
 
 Damit das Wiedereinsetzen keine Runde abkürzt, ist die Runde in vier gleich lange Sektoren geteilt, wie im Rennsport. Eine Überfahrt der Startlinie beendet die Runde nur, wenn das Auto seit dem Rundenstart in allen vier Sektoren gesehen wurde. Sonst wird sie ignoriert, und die Uhr läuft weiter.
 

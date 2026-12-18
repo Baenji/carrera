@@ -1,7 +1,7 @@
 # Crash-Erkennung
 
 - In der Simulation ist ein Crash eine Formel: zu schnell in der Kurve. Auf der echten Bahn fliegt das Auto einfach ab, und das muss im Kamerabild erkannt werden.
-- Gebraucht wird das fürs [Training auf der echten Bahn](Training_echte_Bahn.md): Bei einem Crash gibt es eine Strafe, und die Episode endet. Beim normalen Fahren hält die Steuerung an, und die [GUI](GUI.md) zeigt, wo der Crash war.
+- Gebraucht wird das fürs [Training auf der echten Bahn](Training_echte_Bahn.md): Bei einem Crash gibt es eine Strafe, und die Episode endet. Beim normalen Fahren nimmt die Steuerung das Gas weg und fährt weiter, sobald das Auto wieder auf der Spur steht. Die [GUI](GUI.md) zeigt, wo der Crash war.
 - Am wichtigsten ist ein genauer Crash-Zeitpunkt. Nur dann landet die Strafe auf der Aktion, die den Crash verursacht hat.
 - Code: `src/crash_detection.py` (Klasse `CrashDetector`), aufgerufen in `control.py` in `publish()`, einmal pro Kamerabild.
 
@@ -75,7 +75,7 @@ flowchart TD
 
 - `snapshot.crash` mit `time_seconds` (Crash-Zeitpunkt), `position_px` und `reason` (welche Regel).
 - Bleibt in jedem folgenden Snapshot stehen, bis `reset()` kommt.
-- Fahren: Die Steuerung hält an wie bei ■, die Statusleiste nennt den Grund.
+- Fahren: Die Steuerung nimmt das Gas weg, die Statusleiste nennt den Grund und sagt, was zu tun ist. Steht das Auto 1 s lang wieder auf der Spur, fährt es weiter, wie zwischen zwei Episoden beim Training. Nach no_reaction muss es dafür erst einmal von der Spur weg, weil es dort festhängt. Die Fahrt endet nur mit ■.
 - Training: Strafe auf den Schritt vor dem Crash, Episode endet.
 - GUI: großer roter Crash-Punkt an `position_px`.
 

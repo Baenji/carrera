@@ -437,8 +437,8 @@ class MainWindow(QMainWindow):
             self.player_car_point.setData(
                 [snapshot.player_car_position_px[0]], [snapshot.player_car_position_px[1]]
             )
-        # Der Crash steht in jedem Snapshot, bis der Controller den nächsten Befehl bekommt. So lange
-        # bleibt auch der Punkt stehen, nach dem automatischen Stopp also, bis man ▶ oder ■ drückt.
+        # Der Crash steht in jedem Snapshot, bis das Auto wieder auf der Spur steht und die Fahrt
+        # weitergeht oder der Controller den nächsten Befehl bekommt. So lange bleibt der Punkt stehen.
         if snapshot.crash is None:
             self.crash_point.clear()
         else:

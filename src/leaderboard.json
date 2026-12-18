@@ -28,6 +28,12 @@
         "best_lap_seconds": 2.48,
         "best_lap_date": "2026-12-18 12:50",
         "laps": 1
+      },
+      "ppo_2026-12-18_10-39_lauf1_crash2025": {
+        "driver_type": "modell",
+        "best_lap_seconds": 2.346,
+        "best_lap_date": "2026-12-18 14:51",
+        "laps": 25
       }
     }
   }

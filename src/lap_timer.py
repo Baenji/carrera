@@ -14,11 +14,8 @@ Runde läuft weiter. Ohne diese Regel sähe es wie eine Überfahrt aus, wenn das
 Startlinie gesetzt oder getragen wird, und es gäbe unrealistisch kurze Runden. So kann ein Wiedereinsetzen
 eine Runde nur länger machen, nie kürzer.
 
-Was bei einem Aussetzer (Auto nicht erkannt) passiert, hängt vom Auto ab (keep_lap_on_dropout):
-  Modellauto  Die Runde zählt nicht. Ein Crash beendet die Fahrt ohnehin, ein Aussetzer ist also ein
-              Erkennungsfehler, und die Zeit wäre fraglich.
-  Player-Car  Die Runde läuft weiter. Fliegt das Auto ab und setzt der Besucher es wieder ein, gehört
-              die Zeit dafür zur Runde, wie bei einem echten Rennen.
+Aussetzer (Auto nicht erkannt): Die Runde läuft weiter, bei beiden Autos. Fliegt ein Auto ab und wird es
+wieder eingesetzt, gehört die Zeit dafür zur Runde, wie bei einem echten Rennen.
 
 Gerechnet wird mit dem Anteil der Runde (0 bis 1) statt mit mm, weil es für das Player-Car keine
 eigene Spurlänge gibt (siehe track_map.calculate_lap_fraction).
@@ -37,9 +34,7 @@ SECTOR_COUNT = 4
 class LapTimer:
     """Misst die Rundenzeiten eines Autos. Ein LapTimer pro Auto."""
 
-    def __init__(self, keep_lap_on_dropout: bool = False):
-        """keep_lap_on_dropout: True = die Runde läuft weiter, wenn das Auto nicht erkannt ist (Crash)."""
-        self.keep_lap_on_dropout = keep_lap_on_dropout
+    def __init__(self):
         self.lap_start_seconds: float | None = None  # Zeitpunkt der letzten Überfahrt der Startlinie
         self.previous_lap_fraction: float | None = None  # Anteil der Runde im Bild davor
         self.visited_sectors: set[int] = set()  # Sektoren, in denen das Auto seit dem Rundenstart war
@@ -51,25 +46,19 @@ class LapTimer:
 
     def reset(self) -> None:
         """Neue Fahrt: vergisst alle Zeiten, gemessen wird wieder ab der nächsten Überfahrt."""
-        self.discard_current_lap()
+        self.lap_start_seconds = None
+        self.previous_lap_fraction = None
+        self.visited_sectors = set()
         self.last_lap_seconds = None
         self.best_lap_seconds = None
         self.lap_count = 0
 
-    def discard_current_lap(self) -> None:
-        """Die laufende Runde zählt nicht, gemessen wird wieder ab der nächsten Überfahrt."""
-        self.lap_start_seconds = None
-        self.previous_lap_fraction = None
-        self.visited_sectors = set()
-
     def update(self, time_seconds: float, lap_fraction: float | None) -> None:
         """Nimmt den Anteil der Runde aus einem Bild auf. None = Auto nicht erkannt."""
         if lap_fraction is None:
-            if not self.keep_lap_on_dropout:
-                self.discard_current_lap()
-            # Sonst bleibt alles, wie es war. Taucht das Auto hinter der Startlinie wieder auf, zählt
-            # das als Überfahrt, weil previous_lap_fraction noch vom Bild vor dem Aussetzer stammt. Die
-            # Runde endet dann aber nur, wenn alle Sektoren besucht sind.
+            # Die Runde läuft weiter. Taucht das Auto hinter der Startlinie wieder auf, zählt das als
+            # Überfahrt, weil previous_lap_fraction noch vom Bild vor dem Aussetzer stammt. Die Runde
+            # endet dann aber nur, wenn alle Sektoren besucht sind.
             return
         crossed_start = (
             self.previous_lap_fraction is not None and self.previous_lap_fraction - lap_fraction > 0.5

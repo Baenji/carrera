@@ -16,8 +16,9 @@ kein Gas, damit das Frontend immer ein Live-Bild hat. Stopp ist einfach der Befe
 Pro Kamerabild entsteht ein Snapshot (siehe snapshot.py): perception und state.py füllen ihn, der
 Controller hängt Aktion, Throttle und Crash an und legt ihn für das Frontend ab. Ablauf wie im
 Sequenzdiagramm im Wiki (Architektur, Frontend). Die Crash-Erkennung prüft nur, solange das Modell
-fährt (Befehl drive) oder eine Trainingsepisode läuft. Erkennt sie beim Fahren einen Crash, hält
-der Controller an wie bei Stopp. Die Befehle drive und train zeichnet run_recorder.py auf.
+fährt (Befehl drive) oder eine Trainingsepisode läuft. Erkennt sie beim Fahren einen Crash, nimmt
+der Controller das Gas weg, wartet, bis das Auto wieder auf der Spur steht, und fährt dann weiter.
+Die Befehle drive und train zeichnet run_recorder.py auf.
 
 Training auf der echten Bahn (Befehl train, siehe real_training/): PPO läuft in einem eigenen
 Thread, das Env dort holt pro Schritt mit step_training() den Snapshot des nächsten Kamerabilds.
@@ -42,7 +43,7 @@ from stable_baselines3 import PPO
 import arduino
 import config
 import track_parts
-from crash_detection import CrashDetector
+from crash_detection import MAX_DISTANCE_TO_LANE_PX, CrashDetector
 from lap_timer import LapTimer
 from perception.perception import Perception
 from perception.track_detector import TrackError
@@ -61,6 +62,9 @@ DRIVE_TO_START_THROTTLE = 25  # 0-100, beim Fahren zum Start
 # etwas alt. An der Bahn ausprobieren.
 START_STOP_DISTANCE_MM = 50
 LAP_TIMEOUT_SECONDS = 60.0  # so lange darf die langsame Runde beim Einrichten dauern
+# Nach einem Crash beim Fahren muss das Auto so lange wieder auf der Spur stehen, bevor es weiterfährt.
+# Die Hand soll nach dem Einsetzen erst weg sein. Wie ON_LANE_SECONDS in real_training/environment.py.
+ON_LANE_SECONDS_AFTER_CRASH = 0.35
 FPS_WINDOW_SECONDS = 1.0  # fps = verarbeitete Bilder in diesem Zeitfenster, pro Sekunde
 COMMANDS_NEEDING_ARDUINO = ("drive", "set_up_track", "drive_to_start", "train")
 RECORDED_COMMANDS = ("drive", "train")  # diese Befehle zeichnet run_recorder.py auf
@@ -102,7 +106,7 @@ class Telemetry:
     # ersten vollständigen Runde.
     last_lap_seconds: float | None
     best_lap_seconds: float | None
-    # Player-Car, nur mit config.TRACK_PLAYER_CAR. Ein Crash zählt zur Rundenzeit.
+    # Player-Car, nur mit config.TRACK_PLAYER_CAR. Bei beiden Autos zählt ein Crash zur Rundenzeit.
     player_last_lap_seconds: float | None
     player_best_lap_seconds: float | None
     # Vollständige Runden der aktuellen Fahrt, beginnen bei jedem ▶ wieder bei 0. Daran erkennt das
@@ -139,9 +143,9 @@ class Controller:
         self.run_recorder = RunRecorder()
         self.frame_times: deque[float] = deque()  # Zeitpunkte der Bilder im fps-Fenster
         self.fps = 0
-        # Rundenzeiten, nur beim Fahren (drive). Beim Player-Car zählt ein Crash zur Rundenzeit.
+        # Rundenzeiten, nur beim Fahren (drive). Ein Crash zählt bei beiden Autos zur Rundenzeit.
         self.model_lap_timer = LapTimer()
-        self.player_lap_timer = LapTimer(keep_lap_on_dropout=True)
+        self.player_lap_timer = LapTimer()
         # Training auf der echten Bahn: Übergabe zwischen Worker und Env (siehe train)
         self.training_snapshots: queue.Queue[Snapshot] = queue.Queue()
         self.training_throttles: queue.Queue[int] = queue.Queue()
@@ -273,8 +277,8 @@ class Controller:
                     self.message = ""
                     self.crash_detector.reset()
                 except queue.Empty:
-                    # Ein Befehl ist von selbst fertig oder hat wegen eines Crashs angehalten. Meldung
-                    # und Crash bleiben sichtbar, bis der nächste Befehl kommt.
+                    # Ein Befehl ist von selbst fertig. Meldung und Crash bleiben sichtbar, bis der
+                    # nächste Befehl kommt.
                     command = "watch"
                 if command is None:  # von close()
                     return
@@ -392,15 +396,48 @@ class Controller:
                 return
 
     def drive(self) -> None:
-        """Fährt, bis ein neuer Befehl kommt oder ein Crash erkannt ist: pro Snapshot Aktion vom Modell
-        holen, als Throttle senden."""
+        """Fährt, bis ein neuer Befehl kommt: pro Snapshot Aktion vom Modell holen, als Throttle senden.
+
+        Crash: Gas weg und warten, bis das Auto ON_LANE_SECONDS_AFTER_CRASH lang wieder auf der Spur
+        steht, dann weiterfahren, wie beim Training auf der echten Bahn (real_training/environment.py).
+        Nach no_reaction steht das Auto meist noch auf der Spur, hängt aber fest. Dann muss es erst
+        einmal von der Spur weg (anheben oder umsetzen). Die Rundenzeiten laufen dabei weiter.
+        """
         tag_list, lane = self.perception.get_track_layout()
         lane_length_mm = track_parts.calculate_lane_length(tag_list, lane)
         # Jede Fahrt ist ein neues Rennen: Zeiten beider Autos vergessen. Gemessen wird erst ab der
         # ersten Überfahrt der Startlinie, die Runde, in der die Autos gerade stehen, zählt nicht.
         self.model_lap_timer.reset()
         self.player_lap_timer.reset()
+        waiting_after_crash = False  # True ab dem Crash, bis das Auto wieder auf der Spur steht
+        on_lane_since_seconds: float | None = None  # seit wann es nach dem Crash auf der Spur steht
+        must_leave_lane = False  # nach no_reaction: erst von der Spur weg, dann zählt das Einsetzen
         for snapshot in generate_states(self.perception):
+            if waiting_after_crash:
+                self.set_throttle(0)
+                # Das Modellauto wird beim Warten nicht gemessen, seine Runde läuft aber weiter. So
+                # zählt die Zeit fürs Einsetzen, und das Auto in der Hand hakt keine Sektoren ab.
+                self.player_lap_timer.update(snapshot.time_seconds, snapshot.player_car_lap_fraction)
+                self.publish(snapshot)  # der Crash bleibt im Snapshot, bis die Fahrt weitergeht
+                if self.new_command_waiting():
+                    return
+                # Mit State ist das Auto erkannt und die Strecke eingerichtet, also gibt es auch den Abstand
+                on_lane = (
+                    snapshot.state is not None
+                    and snapshot.distance_to_lane_px <= MAX_DISTANCE_TO_LANE_PX
+                )
+                if not on_lane:
+                    must_leave_lane = False  # jemand hat das Auto angefasst
+                    on_lane_since_seconds = None
+                elif must_leave_lane:
+                    pass
+                elif on_lane_since_seconds is None:
+                    on_lane_since_seconds = snapshot.time_seconds
+                elif snapshot.time_seconds - on_lane_since_seconds >= ON_LANE_SECONDS_AFTER_CRASH:
+                    waiting_after_crash = False
+                    self.crash_detector.reset()  # ab dem nächsten Bild wird wieder geprüft
+                    self.message = "Auto wieder auf der Spur, die Fahrt geht weiter."
+                continue
             # Kein State, wenn das Auto nicht erkannt ist, aber auch im ersten Bild danach und
             # direkt nach dem Start: Für die Geschwindigkeit braucht es mindestens zwei Bilder.
             if snapshot.state is None:
@@ -411,17 +448,21 @@ class Controller:
                 actions, _ = self.model.predict(snapshot.state, deterministic=True)
                 snapshot.action = float(actions[0])
                 self.set_throttle(convert_action_to_throttle(snapshot.action))
-            # Kein State: Auto nicht erkannt oder noch keine Geschwindigkeit, die Runde zählt dann nicht
+            # Kein State: Auto nicht erkannt oder noch keine Geschwindigkeit, die Runde läuft dann weiter
             lap_fraction = None if snapshot.state is None else snapshot.position_mm / lane_length_mm
             self.model_lap_timer.update(snapshot.time_seconds, lap_fraction)
             self.player_lap_timer.update(snapshot.time_seconds, snapshot.player_car_lap_fraction)
             self.publish(snapshot)  # prüft auch auf einen Crash
             if snapshot.crash is not None:
-                # Anhalten wie mit stop(), aber ohne die Queue: run_worker setzt das Gas auf 0 und
-                # macht mit watch weiter. Über die Queue käme watch als neuer Befehl und würde
-                # Meldung und Crash gleich wieder löschen.
-                self.message = f"Crash erkannt ({snapshot.crash.reason}), Fahrt gestoppt."
-                return
+                # Ab dem nächsten Bild warten. Das Gas geht dort weg, für dieses Bild ist es schon gesendet.
+                self.set_throttle(0)
+                waiting_after_crash = True
+                on_lane_since_seconds = None
+                must_leave_lane = snapshot.crash.reason == "no_reaction"
+                if must_leave_lane:
+                    self.message = "Crash (no_reaction), Auto anheben und wieder einsetzen."
+                else:
+                    self.message = f"Crash ({snapshot.crash.reason}), Auto wieder auf die Spur setzen."
             if self.new_command_waiting():
                 return
 
