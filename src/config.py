@@ -26,3 +26,15 @@ DOT_HEIGHT_ABOVE_TRACK_CM = 2.0
 # H oben und S unten mit Puffer: an einer Stelle der Strecke lag der Punkt bei H=118, S=116.
 BLUE_DOT_HSV_LOW = (104, 90, 40)
 BLUE_DOT_HSV_HIGH = (125, 255, 255)
+
+# Farbbereich des pinken Punkts auf dem Player-Car, gemessen an 45 s Fahrt an der Bahn. Der Punkt liegt
+# bei H=171 bis 176, V meist über 100. Der rote Lack direkt daneben ist nur wenig röter (H=177 bis 179)
+# und dunkler (V um 90). Mit ihm im Bereich wächst er an den Punkt an, und der Schwerpunkt springt.
+# Deshalb endet H bei 176 und V beginnt bei 100.
+PINK_DOT_HSV_LOW = (168, 93, 100)
+PINK_DOT_HSV_HIGH = (176, 255, 255)
+
+# Player-Car: zweites Auto mit pinkem Punkt, das ein Besucher per Handregler auf der anderen Spur fährt.
+# Bei True wird es zusätzlich gesucht, nur für seine Rundenzeiten. Der pinke Farbbereich oben schaltet
+# nichts ein, er erspart nur das Kalibrieren bei jedem Start.
+TRACK_PLAYER_CAR = True

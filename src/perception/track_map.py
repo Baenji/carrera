@@ -80,12 +80,24 @@ def find_start_point(start_point_px: tuple[float, float], polygon: np.ndarray) -
     return start_progress
 
 
+def calculate_lap_fraction(
+    position: tuple[int, int], polygon: np.ndarray, start_progress: float
+) -> float:
+    """Anteil der Runde vom Anfang des Startteils bis zur Position (0 bis 1).
+
+    Funktioniert auch für das Player-Car auf der anderen Spur: Es wird auf das Polygon der
+    Modellspur projiziert und landet dort auf gleicher Höhe der Strecke. In Kurven ist der Anteil
+    dadurch etwas verzerrt, am Startteil (gerade) stimmt er genau.
+    """
+    progress, _ = calculate_progress(position, polygon)
+    return (progress - start_progress) % 1.0
+
+
 def calculate_position_mm(
     position: tuple[int, int], polygon: np.ndarray, start_progress: float, lane_length_mm: float
 ) -> float:
     """Weg vom Anfang des Startteils bis zur Position in mm, entlang der Spur (0 bis Spurlänge)."""
-    progress, _ = calculate_progress(position, polygon)
-    return (progress - start_progress) % 1.0 * lane_length_mm
+    return calculate_lap_fraction(position, polygon, start_progress) * lane_length_mm
 
 
 def calculate_distance_to_lane_px(position: tuple[int, int], polygon: np.ndarray) -> float:

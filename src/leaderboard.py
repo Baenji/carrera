@@ -8,12 +8,11 @@ Leiste am linken Rand der GUI. Fahrer sind Modelle oder Menschen.
                     aktuellen Fahrt. Zwei Checkboxen legen fest, ob Modelle, Menschen oder beide
                     angezeigt werden. Der Knopf am linken Bildrand klappt die Leiste auf und zu.
 
-Modelle: Die Rundenzeiten misst der Controller (update_lap_times in control.py). Das Panel erkennt an
-telemetry.lap_count, dass eine Runde fertig ist, und trägt telemetry.last_lap_seconds unter dem
-geladenen Modell ein. Das passiert auch, wenn die Leiste zugeklappt ist.
-
-Menschen: Wer die Rundenzeit eines Menschen misst, trägt sie so ein (im GUI-Thread):
-  window.leaderboard_panel.add_human_lap(track_layout, "Name", lap_seconds)
+Die Rundenzeiten misst der Controller beim Fahren (drive), je ein LapTimer (lap_timer.py) für das
+Auto des Modells und das Player-Car, das ein Mensch per Handregler fährt. Das Panel erkennt an
+telemetry.lap_count und telemetry.player_lap_count, dass eine Runde fertig ist, und trägt die
+zugehörige letzte Rundenzeit ein: unter dem geladenen Modell bzw. unter dem Namen im Feld
+„Spieler“. Das passiert auch, wenn die Leiste zugeklappt ist.
 
 Getrennt nach Strecke und Spur, weil Zeiten nur dort vergleichbar sind. Nach einem Umbau beginnt
 das Leaderboard für die neue Strecke leer, die Zeiten der alten bleiben gespeichert.
@@ -34,6 +33,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -52,6 +52,7 @@ DRIVER_COLUMN = 1  # bekommt die restliche Breite
 MODEL = "modell"
 HUMAN = "mensch"
 DRIVER_TYPE_NAMES = {MODEL: "Modell", HUMAN: "Mensch"}
+DEFAULT_PLAYER_NAME = "Spieler"  # für Runden des Player-Cars, solange kein Name eingetragen ist
 
 
 def create_track_key(tag_list: list[str], lane: str) -> str:
@@ -141,7 +142,9 @@ class LeaderboardPanel(QWidget):
     def __init__(self, leaderboard: Leaderboard | None = None):
         super().__init__()
         self.leaderboard = leaderboard if leaderboard is not None else Leaderboard()
-        self.shown_lap_count = 0  # Runden der aktuellen Fahrt bei der letzten Abfrage
+        # Runden der aktuellen Fahrt bei der letzten Abfrage, für Modell und Player-Car
+        self.shown_lap_count = 0
+        self.shown_player_lap_count = 0
         self.track_layout: tuple[list[str], str] | None = None  # aktuell eingerichtete Strecke
         self.current_model_name: str | None = None
         self.setFixedWidth(PANEL_WIDTH_PX)
@@ -162,6 +165,13 @@ class LeaderboardPanel(QWidget):
             checkbox.toggled.connect(self.refresh)
             filter_row.addWidget(checkbox)
         filter_row.addStretch()
+        # Name, unter dem die Runden des Player-Cars eingetragen werden. Gilt ab der nächsten Runde.
+        self.player_name_field = QLineEdit()
+        self.player_name_field.setPlaceholderText(DEFAULT_PLAYER_NAME)
+        self.player_name_field.setToolTip("Name des Menschen am Handregler, leer = „Spieler“")
+        player_row = QHBoxLayout()
+        player_row.addWidget(QLabel("Spieler:"))
+        player_row.addWidget(self.player_name_field)
 
         self.table = QTableWidget(0, len(COLUMN_TITLES))
         self.table.setHorizontalHeaderLabels(COLUMN_TITLES)
@@ -178,6 +188,7 @@ class LeaderboardPanel(QWidget):
         layout.addWidget(QLabel("Leaderboard", objectName="heading"))
         layout.addWidget(self.track_label)
         layout.addWidget(self.current_drive_label)
+        layout.addLayout(player_row)
         layout.addLayout(filter_row)
         layout.addWidget(self.table, stretch=1)
         self.setVisible(False)
@@ -189,32 +200,48 @@ class LeaderboardPanel(QWidget):
         self.toggle_button.setText("<" if panel_visible else ">")
 
     def update_from_telemetry(self, telemetry: Telemetry) -> None:
-        """Läuft bei jeder Abfrage der GUI, auch zugeklappt: trägt fertige Runden des Modells ein."""
+        """Läuft bei jeder Abfrage der GUI, auch zugeklappt: trägt fertige Runden von Modell und
+        Player-Car ein."""
         model_name = create_model_name(telemetry.model_name)
-        new_laps = telemetry.lap_count - self.shown_lap_count
-        # Nur Runden aus dem Befehl drive gehören dem Modell. Bei einer neuen Fahrt fängt lap_count
-        # wieder bei 0 an, dann ist new_laps negativ.
-        laps_added = (
-            new_laps > 0
-            and telemetry.running_command == "drive"
-            and telemetry.track_layout is not None
-            and telemetry.last_lap_seconds is not None
-        )
-        if laps_added:
+        model_laps_added = player_laps_added = False
+        # Rundenzeiten gibt es nur beim Fahren (drive). Bei einer neuen Fahrt fangen die Zähler wieder
+        # bei 0 an, dann ist die Differenz negativ und es wird nichts eingetragen.
+        if telemetry.running_command == "drive" and telemetry.track_layout is not None:
             track_key = create_track_key(*telemetry.track_layout)
-            self.leaderboard.add_laps(track_key, model_name, MODEL, new_laps, telemetry.last_lap_seconds)
+            model_laps_added = self.record_laps(
+                track_key,
+                model_name,
+                MODEL,
+                telemetry.lap_count - self.shown_lap_count,
+                telemetry.last_lap_seconds,
+            )
+            player_laps_added = self.record_laps(
+                track_key,
+                self.player_name_field.text().strip() or DEFAULT_PLAYER_NAME,
+                HUMAN,
+                telemetry.player_lap_count - self.shown_player_lap_count,
+                telemetry.player_last_lap_seconds,
+            )
         self.shown_lap_count = telemetry.lap_count
-        self.current_drive_label.setText(f"Runden in dieser Fahrt: {telemetry.lap_count}")
+        self.shown_player_lap_count = telemetry.player_lap_count
+        self.current_drive_label.setText(
+            f"Runden in dieser Fahrt: Modell {telemetry.lap_count}, Spieler {telemetry.player_lap_count}"
+        )
         # Die Tabelle nur neu füllen, wenn sich etwas geändert hat, nicht 30-mal pro Sekunde
+        laps_added = model_laps_added or player_laps_added
         if laps_added or telemetry.track_layout != self.track_layout or model_name != self.current_model_name:
             self.track_layout = telemetry.track_layout
             self.current_model_name = model_name
             self.refresh()
 
-    def add_human_lap(self, track_layout: tuple[list[str], str], driver_name: str, lap_seconds: float) -> None:
-        """Trägt die Runde eines Menschen ein. Für die Rundenzeiten menschlicher Fahrer gedacht."""
-        self.leaderboard.add_laps(create_track_key(*track_layout), driver_name, HUMAN, 1, lap_seconds)
-        self.refresh()
+    def record_laps(
+        self, track_key: str, driver_name: str, driver_type: str, new_laps: int, last_lap_seconds: float | None
+    ) -> bool:
+        """Trägt neue Runden ein, falls es welche gibt. True, wenn etwas eingetragen wurde."""
+        if new_laps <= 0 or last_lap_seconds is None:
+            return False
+        self.leaderboard.add_laps(track_key, driver_name, driver_type, new_laps, last_lap_seconds)
+        return True
 
     def refresh(self) -> None:
         """Füllt die Tabelle mit den Fahrern der Strecke, gefiltert nach den Checkboxen. Das gerade

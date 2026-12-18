@@ -68,6 +68,7 @@ flowchart TD
 
 - Auf dem Auto klebt ein blauer Punkt. Gesucht wird, was neu (anders als die leere Strecke) und blau ist.
 - Ergebnis: die Stelle der Bahn unter dem Punkt in px, oder `None`.
+- Optional, mit `Perception(track_player_car=True)`: zusätzlich der pinke Punkt auf dem Player-Car, das ein Besucher per Handregler fährt. Gesucht wird im selben Kamerabild, Kamera und Referenzbild gibt es nur einmal.
 - Details: [Auto-Tracking](Perception_Auto_Tracking.md)
 
 ### Streckenerkennung
@@ -92,6 +93,7 @@ flowchart TD
   - Die Spurlänge kommt aus der `tag_list` und den gemessenen Teilemaßen (`track_parts.py`).
 - Geschwindigkeit: Weg in den letzten 0,1 s geteilt durch die Zeit.
 - Abstand zur Spur: Länge des Lots aufs Polygon, für die [Crash-Erkennung](Crash_Erkennung.md).
+- Player-Car: nur der Anteil der Runde ab Start, auf dem Polygon der Modellspur. Mehr braucht es für seine Rundenzeiten nicht.
 - Details: [Spur und Geschwindigkeit](Perception_Spur.md)
 
 ### Snapshot
