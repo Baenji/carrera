@@ -13,8 +13,10 @@ if __name__ == "__main__":
     model = PPO("MlpPolicy", env,
                 gamma= 0.9967, # wie stark zukünftige Rewards zählen
                 n_steps= 768, # Schritt pro Simulattion vor jedem Lernen -> 8*768=6144 Erfahrungen pro Rollout -> danach wird gelernt
+                batch_size=256, # Erfahrungen pro Gradientenschritt -> 6144/256 = 24 Schritte pro Epoche (statt 96 bei 64), schneller und ruhiger
+                target_kl=0.04, # bricht die Lernrunde ab, sobald sich die Policy zu stark ändert -> weniger Einbrüche im Training (TensorBoard: train/approx_kl)
                 verbose=1, tensorboard_log="./tb_logs/", # Terminal Ausgabe im Trainingsprozess + Log Dateien für TensorBoard
-                learning_rate=1e-4, # Kleinere Learningrate ->  Gewichte werden nach einem Lernschritt weniger angepasst
+                learning_rate=2.5e-4, # Kleinere Learningrate ->  Gewichte werden nach einem Lernschritt weniger angepasst
                 use_sde = True, # Exploration mit gSDE: Abweichung bleibt mehrere Schritte gleich (ohne gSDE Abweichung in jedem Schritt) -> damit das träge Auto spürbar reagiert
                 sde_sample_freq= 24, # alle 24 Schritte neue Abweichung
                 policy_kwargs=dict(log_std_init=-2)) # Startwert -> Streuung wird im Training mitgelernt und sinkt meist wenn der Agent sicherer wird -> TensorBoard: train/std
@@ -23,13 +25,13 @@ if __name__ == "__main__":
     eval_cb = EvalCallback(
         CarreraEnv(),                                  # eigenes Env nur zum Testen
         best_model_save_path=f"models/{name}",         # Ordner, darin liegt best_model.zip
-        eval_freq=150_000 // 8,                         # alle 150k Schritte testen (zählt pro Env, daher // n_envs)
+        eval_freq=25_000 // 8,                         # alle 50k Schritte testen (zählt pro Env, daher // n_envs)
         n_eval_episodes=20,                            # über 20 Episoden mitteln
         deterministic=True,                            # ohne Rauschen testen, so wie du später fährst
     )
 
     # total_timesteps zählt env.step()-Aufrufe über alle Instanzen zusammen (1 Timestep = 1/60 s in einer Instanz)
-    model.learn(total_timesteps=4_500_000, tb_log_name=name, callback=eval_cb)
+    model.learn(total_timesteps=2_500_000, tb_log_name=name, callback=eval_cb)
     model.save(f"models/{name}") # wird nie überschrieben, weil jeder Name anders ist
     print(f"Modell gespeichert: models/{name}.zip")
 
