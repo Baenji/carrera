@@ -77,7 +77,7 @@ flowchart TD
 - Ergebnis
   - `tag_list`: die Teile in Fahrtrichtung, z. B. `["1", "3", "R", "R", "L", ...]`
   - Anfang des Startteils in px, gebraucht für den Nullpunkt
-- Details: [Streckenerkennung](../experiments/track_detection/README.md)
+- Details: [Streckenerkennung](Perception_Streckenerkennung.md)
 
 ### Spur aufnehmen und Nullpunkt
 
