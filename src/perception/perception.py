@@ -13,6 +13,12 @@ Messen:
                             px und mm ab Start, Geschwindigkeit in mm/s und Abstand zur Spur in px.
                             Ohne eingerichtete Strecke gibt es nur die Position in px.
 
+Player-Car (optional, Perception(track_player_car=True)): ein zweites Auto mit pinkem Punkt, das ein
+Besucher per Handregler fährt. Von ihm braucht es nur die Rundenzeiten, deshalb liefert der Snapshot
+nur seine Position in px und den Anteil der Runde ab Start. Den Anteil gibt es aus dem Polygon der
+Modellspur, eine zweite Spur muss nicht eingerichtet werden (siehe track_map.calculate_lap_fraction).
+Kamera und Referenzbild teilen sich beide Autos, gesucht wird im selben Bild.
+
 Die Geschwindigkeit ist übernommen aus experiments/car_to_track/car_speed.py. Sie wird über die
 letzten SPEED_WINDOW_SECONDS gemittelt, weil schon wenige Pixel Jitter von Frame zu Frame große
 Sprünge ergeben. Wird das Auto länger nicht erkannt, gibt es keine Geschwindigkeit statt einer
@@ -60,7 +66,10 @@ def calculate_speed(
 class Perception:
     """Hält Kamera, Tracker und Strecke zwischen Einrichten und Fahren."""
 
-    def __init__(self):
+    def __init__(self, track_player_car: bool = False):
+        """track_player_car: zusätzlich das Player-Car (pinker Punkt) suchen, für seine Rundenzeiten."""
+        # Punktfarben, die pro Bild gesucht werden: blau = Auto des Modells, pink = Player-Car
+        self.dot_colors = ["blue", "pink"] if track_player_car else ["blue"]
         device = config.CAMERA_DEVICE if config.CAMERA_DEVICE is not None else camera.find_brio()
         self.camera = camera.open_camera(
             device, config.CAMERA_WIDTH_PX, config.CAMERA_HEIGHT_PX, config.CAMERA_FPS
@@ -134,8 +143,8 @@ class Perception:
     def generate_measurements(self) -> Iterator[Snapshot]:
         """Liefert pro Kamerabild einen Snapshot mit Bild, Position und Geschwindigkeit.
 
-        Die Strecke wird beim Start gelesen. Ohne passende Strecke sind position_mm und
-        speed_mm_per_s immer None. Endlos, der Aufrufer hört einfach auf zu iterieren.
+        Die Strecke wird beim Start gelesen. Ohne passende Strecke sind position_mm,
+        speed_mm_per_s und player_car_lap_fraction immer None. Endlos, der Aufrufer hört einfach auf zu iterieren.
         """
         polygon = self.get_lane_polygon()
         if polygon is not None:
@@ -146,7 +155,8 @@ class Perception:
         while True:
             frame = camera.read_frame(self.camera)
             now = time.perf_counter()
-            position_px = car_tracker.find_car(self.tracker, frame)
+            car_positions_px = car_tracker.find_cars(self.tracker, frame, self.dot_colors)
+            position_px = car_positions_px["blue"]
             position_mm = None
             speed_mm_per_s = None
             distance_to_lane_px = None
@@ -162,14 +172,28 @@ class Perception:
                 position_samples.popleft()
             if position_mm is not None:
                 speed_mm_per_s = calculate_speed(position_samples, lane_length_mm)
+            # Player-Car: nur Position und Anteil der Runde, auf dem Polygon der Modellspur
+            player_car_position_px = car_positions_px.get("pink")  # None ohne Player-Car
+            player_car_lap_fraction = None
+            if player_car_position_px is not None and polygon is not None:
+                player_car_lap_fraction = track_map.calculate_lap_fraction(
+                    player_car_position_px, polygon, start_progress
+                )
             yield Snapshot(
-                frame, now, position_px, position_mm, speed_mm_per_s, distance_to_lane_px=distance_to_lane_px
+                frame,
+                now,
+                position_px,
+                position_mm,
+                speed_mm_per_s,
+                distance_to_lane_px=distance_to_lane_px,
+                player_car_position_px=player_car_position_px,
+                player_car_lap_fraction=player_car_lap_fraction,
             )
 
     def calibrate_dot(self, frame: np.ndarray, click_position: tuple[int, int], color: str) -> bool:
         """Passt den Farbbereich eines Punkts an die angeklickte Stelle an. False, wenn die Farbe dort fehlt.
 
-        color: "blue" oder "green". Der neue Bereich steht nur im Tracker. Nach einem Neustart gilt
+        color: "blue" oder "pink". Der neue Bereich steht nur im Tracker. Nach einem Neustart gilt
         wieder der aus config.py.
         """
         hsv_range = car_tracker.calculate_dot_hsv_range(frame, click_position, color)

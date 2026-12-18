@@ -1,22 +1,25 @@
-"""Auto finden: blauer Punkt, der nicht schon im Referenzbild war, dann Parallaxe korrigieren.
+"""Autos finden: farbiger Punkt, der nicht schon im Referenzbild war, dann Parallaxe korrigieren.
 
 Übernommen aus experiments/car_diff_tracking/track_blue_dot.py (DiffTracker, find_blue_dot) und
 experiments/car_to_track/car_to_track.py (correct_parallax).
 
-Ablauf pro Bild (find_car):
+Jedes Auto hat einen Punkt in eigener Farbe: blau das Auto des Modells, pink das Player-Car, das ein
+Besucher per Handregler fährt. Gesucht wird nur, was find_cars() in colors bekommt.
+
+Ablauf pro Bild (find_cars):
   1. Das Bild wird mit dem Referenzbild verglichen -> Differenzmaske (alles, was neu ist).
-  2. Im Originalbild werden die blauen Pixel gesucht (HSV-Farbbereich). Blau UND Differenzmaske
-     = blaue Pixel, die nicht schon im Referenzbild waren. Der größte solche Fleck ist der Punkt
-     auf dem Auto, sein Schwerpunkt ist die Position.
+     Das passiert einmal pro Bild, egal wie viele Autos gesucht werden.
+  2. Pro Farbe werden im Originalbild die Pixel in ihrem HSV-Farbbereich gesucht. Farbe UND
+     Differenzmaske = Pixel dieser Farbe, die nicht schon im Referenzbild waren. Der größte solche
+     Fleck ist der Punkt auf dem Auto, sein Schwerpunkt ist die Position.
   3. Das Referenzbild wird langsam an das aktuelle Bild angeglichen, überall außer in einem
-     Kreis um die letzte Position des blauen Punkts. So verschwinden Schatten, Lichtänderungen
-     und neue Gegenstände nach kurzer Zeit von selbst, das Auto brennt aber nicht ein.
+     Kreis um die letzte Position jedes Punkts. So verschwinden Schatten, Lichtänderungen
+     und neue Gegenstände nach kurzer Zeit von selbst, die Autos brennen aber nicht ein.
   4. Der Punkt liegt höher als die Bahn und erscheint deshalb zum Bildrand hin nach außen
      verschoben. Die Position wird auf die Stelle der Bahn direkt darunter zurückgerechnet.
 
 Der Standard für die HSV-Farbbereiche steht in config.py. Bei anderem Licht berechnet
 calculate_dot_hsv_range() sie neu aus einem Klick auf den Punkt, das gilt bis zum Neustart.
-Ein zweiter, grüner Punkt lässt sich bisher nur kalibrieren, gesucht wird er noch nicht.
 """
 
 from __future__ import annotations
@@ -26,19 +29,23 @@ import numpy as np
 
 import config
 
-MIN_DOT_AREA = 15  # px: Mindestanzahl blauer Pixel, damit einzelne Rauschpixel nicht als Punkt zählen
+MIN_DOT_AREA = 15  # px: Mindestanzahl Pixel der Punktfarbe, damit einzelne Rauschpixel nicht als Punkt zählen
 
 # Kalibrieren per Klick: Im Umkreis des Klicks zählt alles zum Punkt, was grob blau bzw. grob
-# grün ist. Die Bereiche (unten, oben) sind absichtlich weit, sie müssen bei jedem Licht passen.
+# pink ist. Die Bereiche (unten, oben) sind absichtlich weit, sie müssen bei jedem Licht passen.
 CLICK_RADIUS_PX = 8  # der Punkt ist etwa 12 px breit, so darf der Klick etwas daneben liegen
 ROUGH_HSV_RANGES = {
     "blue": ((85, 60, 20), (140, 255, 255)),
-    "green": ((40, 60, 20), (84, 255, 255)),
+    # Pink endet bei H=179 (Maximum in OpenCV). Die rote Karosserie (H≈6) liegt damit außerhalb.
+    "pink": ((145, 60, 40), (179, 255, 255)),
 }
-# Puffer um die gemessene Farbe, weil der Punkt nicht überall auf der Strecke gleich aussieht
-HUE_TOLERANCE = 10
+# Puffer um die gemessene Farbe, weil der Punkt nicht überall auf der Strecke gleich aussieht.
+# Pink knapp: Der rote Lack direkt am Punkt ist nur wenig röter und dunkler, mit mehr Puffer würde er
+# an den Punkt anwachsen und den Schwerpunkt verschieben (gemessen, siehe PINK_DOT_HSV_* in config.py).
+HUE_TOLERANCES = {"blue": 10, "pink": 3}
 MIN_SATURATION_FACTOR = 0.6  # so viel der gemessenen Sättigung reicht noch
-MIN_VALUE_FACTOR = 0.4  # bei der Helligkeit mehr Puffer, Schatten ändern vor allem sie
+# Bei der Helligkeit mehr Puffer, Schatten ändern vor allem sie
+MIN_VALUE_FACTORS = {"blue": 0.4, "pink": 0.7}
 
 
 class DiffTracker:
@@ -66,13 +73,14 @@ class DiffTracker:
         # Farbbereich (unten, oben) pro Punkt, startet mit dem Standard und ändert sich nur beim Kalibrieren
         self.dot_hsv_ranges = {
             "blue": (config.BLUE_DOT_HSV_LOW, config.BLUE_DOT_HSV_HIGH),
-            "green": (config.GREEN_DOT_HSV_LOW, config.GREEN_DOT_HSV_HIGH),
+            "pink": (config.PINK_DOT_HSV_LOW, config.PINK_DOT_HSV_HIGH),
         }
         self.reference: np.ndarray | None = None  # uint8, zum Vergleichen
         # float32-Kopie fürs Nachführen: kleine Änderungen (alpha * Differenz < 0.5)
         # würden in uint8 weggerundet und das Referenzbild würde sich nie bewegen
         self.reference_float: np.ndarray | None = None
-        self.last_center: tuple[int, int] | None = None  # letzte bekannte Auto-Position
+        # Letzte bekannte Position pro Punktfarbe, z. B. {"blue": (640, 360)}
+        self.last_centers: dict[str, tuple[int, int]] = {}
         self.current_frame: np.ndarray | None = None  # zuletzt vorverarbeiteter Frame
         self.kernel_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
         self.kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
@@ -96,7 +104,7 @@ class DiffTracker:
             [self.preprocess(frame).astype(np.float32) for frame in frames], axis=0
         ).astype(np.float32)
         self.reference = cv2.convertScaleAbs(self.reference_float)
-        self.last_center = None
+        self.last_centers = {}
 
     def process(self, frame: np.ndarray) -> np.ndarray:
         """Gibt die Differenzmaske in Originalauflösung zurück."""
@@ -118,28 +126,26 @@ class DiffTracker:
             )
         return mask
 
-    def update_reference(self, car_position: tuple[int, int] | None) -> None:
+    def update_reference(self, dot_centers: dict[str, tuple[int, int] | None]) -> None:
         """Referenzbild an den zuletzt mit process() verarbeiteten Frame angleichen.
 
-        car_position: aktuelle Position des blauen Punkts (Originalkoordinaten) oder None.
-        Wird nach find_blue_dot() aufgerufen, weil erst dann bekannt ist, wo das Auto ist.
-        Der Schutzkreis liegt um den blauen Punkt und nicht um die größte Differenzfläche,
-        damit immer unser Auto geschützt wird und nicht z.B. eine Hand oder das zweite Auto.
+        dot_centers: aktuelle Position pro Punktfarbe (Originalkoordinaten), None = nicht erkannt.
+        Wird nach find_dot() aufgerufen, weil erst dann bekannt ist, wo die Autos sind.
+        Die Schutzkreise liegen um die Punkte und nicht um die größten Differenzflächen,
+        damit immer die Autos geschützt werden und nicht z.B. eine Hand.
         """
-        if car_position is not None:
-            self.last_center = car_position
+        for color, dot_center in dot_centers.items():
+            if dot_center is not None:
+                self.last_centers[color] = dot_center
         if self.reference_alpha <= 0 or self.current_frame is None:
             return
         # Referenz langsam an das aktuelle Bild angleichen (gleitender Mittelwert):
         #   ref = (1 - alpha) * ref + alpha * aktuelles Bild
-        # Überall, außer in einem Kreis um die letzte Auto-Position. Wird der Punkt gerade
-        # nicht erkannt (z.B. Bewegungsunschärfe), bleibt der Kreis an der letzten Position.
+        # Überall, außer in einem Kreis um die letzte Position jedes Autos. Wird ein Punkt gerade
+        # nicht erkannt (z.B. Bewegungsunschärfe), bleibt sein Kreis an der letzten Position.
         update_mask = np.full(self.current_frame.shape[:2], 255, np.uint8)
-        if self.last_center is not None:
-            protected_center = (
-                int(self.last_center[0] * self.scale),
-                int(self.last_center[1] * self.scale),
-            )
+        for last_center in self.last_centers.values():
+            protected_center = (int(last_center[0] * self.scale), int(last_center[1] * self.scale))
             cv2.circle(update_mask, protected_center, int(self.protect_radius * self.scale), 0, -1)
         cv2.accumulateWeighted(
             self.current_frame, self.reference_float, self.reference_alpha, mask=update_mask
@@ -164,7 +170,7 @@ def calculate_dot_hsv_range(
 ) -> tuple[tuple[int, int, int], tuple[int, int, int]] | None:
     """Berechnet den HSV-Bereich (unten, oben) des Punkts aus einem Klick darauf.
 
-    color: "blue" oder "green", welcher Punkt angeklickt wurde.
+    color: "blue" oder "pink", welcher Punkt angeklickt wurde.
     Nimmt die Pixel rund um den Klick, die grob diese Farbe haben, davon den Median pro Kanal, und
     legt einen Puffer darum. Gibt None zurück, wenn die Farbe dort fehlt, z. B. bei einem Klick daneben.
     """
@@ -178,34 +184,35 @@ def calculate_dot_hsv_range(
         return None
     hue, saturation, value = np.median(dot_pixels, axis=0)
     hsv_low = (
-        int(hue - HUE_TOLERANCE),
+        int(hue - HUE_TOLERANCES[color]),
         int(saturation * MIN_SATURATION_FACTOR),
-        int(value * MIN_VALUE_FACTOR),
+        int(value * MIN_VALUE_FACTORS[color]),
     )
-    # Nach oben sind S und V offen: kräftiger oder heller als gemessen ist immer noch der Punkt
-    hsv_high = (int(hue + HUE_TOLERANCE), 255, 255)
+    # Nach oben sind S und V offen: kräftiger oder heller als gemessen ist immer noch der Punkt.
+    # H geht in OpenCV nur bis 179.
+    hsv_high = (min(int(hue + HUE_TOLERANCES[color]), 179), 255, 255)
     return hsv_low, hsv_high
 
 
-def find_blue_dot(
-    frame: np.ndarray,
+def find_dot(
+    hsv: np.ndarray,
     diff_mask: np.ndarray,
     hsv_low: tuple[int, int, int],
     hsv_high: tuple[int, int, int],
 ) -> tuple[int, int] | None:
-    """Gibt den Mittelpunkt des blauen Punkts in px zurück oder None.
+    """Gibt den Mittelpunkt des Punkts in dieser Farbe in px zurück oder None.
 
-    frame:     BGR-Bild in Originalauflösung. Nicht verkleinern, der Punkt ist nur wenige Pixel groß.
+    hsv:       Kamerabild in HSV und Originalauflösung. Nicht verkleinern, der Punkt ist nur wenige
+               Pixel groß.
     diff_mask: Differenzmaske vom DiffTracker in derselben Auflösung
     hsv_low, hsv_high: Farbbereich des Punkts
     """
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)  # Bild von BGR in HSV umwandeln
-    blue_mask = cv2.inRange(hsv, hsv_low, hsv_high)
-    # Nur Blau, das nicht schon im Referenzbild war (z.B. blaue Dinge neben der Strecke)
-    blue_mask = cv2.bitwise_and(blue_mask, diff_mask)  # Masken nur 0/255, Bit-UND = Pixel-UND
+    color_mask = cv2.inRange(hsv, hsv_low, hsv_high)
+    # Nur Pixel der Farbe, die nicht schon im Referenzbild waren (z.B. blaue Dinge neben der Strecke)
+    color_mask = cv2.bitwise_and(color_mask, diff_mask)  # Masken nur 0/255, Bit-UND = Pixel-UND
 
     # Zusammenhängende Flecken mit Pixelanzahl und Schwerpunkt. Label 0 ist der Hintergrund.
-    label_count, _, stats, centroids = cv2.connectedComponentsWithStats(blue_mask)
+    label_count, _, stats, centroids = cv2.connectedComponentsWithStats(color_mask)
     if label_count < 2:
         return None
     largest_label = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))  # größter Fleck ohne Hintergrund, 1 + gleicht [1:] aus
@@ -234,12 +241,21 @@ def correct_parallax(
     )
 
 
-def find_car(tracker: DiffTracker, frame: np.ndarray) -> tuple[int, int] | None:
-    """Gibt die Stelle der Bahn unter dem blauen Punkt in px zurück oder None, wenn nicht erkannt."""
-    diff_mask = tracker.process(frame)
-    hsv_low, hsv_high = tracker.dot_hsv_ranges["blue"]
-    dot_center = find_blue_dot(frame, diff_mask, hsv_low, hsv_high)
-    tracker.update_reference(dot_center)
-    if dot_center is None:
-        return None
-    return correct_parallax(dot_center, frame.shape)
+def find_cars(
+    tracker: DiffTracker, frame: np.ndarray, colors: list[str]
+) -> dict[str, tuple[int, int] | None]:
+    """Gibt pro Punktfarbe die Stelle der Bahn unter dem Punkt in px zurück, None = nicht erkannt.
+
+    colors: welche Punkte gesucht werden, z. B. ["blue"] oder ["blue", "pink"].
+    """
+    diff_mask = tracker.process(frame)  # einmal pro Bild, gilt für alle Autos
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)  # Bild von BGR in HSV umwandeln, auch nur einmal
+    dot_centers = {}
+    for color in colors:
+        hsv_low, hsv_high = tracker.dot_hsv_ranges[color]
+        dot_centers[color] = find_dot(hsv, diff_mask, hsv_low, hsv_high)
+    tracker.update_reference(dot_centers)
+    return {
+        color: None if dot_center is None else correct_parallax(dot_center, frame.shape)
+        for color, dot_center in dot_centers.items()
+    }

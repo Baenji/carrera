@@ -27,9 +27,14 @@ DOT_HEIGHT_ABOVE_TRACK_CM = 2.0
 BLUE_DOT_HSV_LOW = (104, 90, 40)
 BLUE_DOT_HSV_HIGH = (125, 255, 255)
 
-# Farbbereich des grünen Punkts, nur geschätzt: aus einem Handyfoto der Aufkleber an der Bahn. Das Foto
-# ist heller als das Webcam-Bild, am grauen Boden verglichen etwa um ein Drittel. Für die Webcam ergibt
-# das etwa H=70, S=120, V=70, dazu derselbe Puffer wie beim Kalibrieren (car_tracker.py).
-# Mit Calibrate green an der Bahn prüfen, die gemessenen Werte stehen danach im Terminal.
-GREEN_DOT_HSV_LOW = (60, 72, 28)
-GREEN_DOT_HSV_HIGH = (80, 255, 255)
+# Farbbereich des pinken Punkts auf dem Player-Car, gemessen an 45 s Fahrt an der Bahn. Der Punkt liegt
+# bei H=171 bis 176, V meist über 100. Der rote Lack direkt daneben ist nur wenig röter (H=177 bis 179)
+# und dunkler (V um 90). Mit ihm im Bereich wächst er an den Punkt an, und der Schwerpunkt springt.
+# Deshalb endet H bei 176 und V beginnt bei 100.
+PINK_DOT_HSV_LOW = (168, 93, 100)
+PINK_DOT_HSV_HIGH = (176, 255, 255)
+
+# Player-Car: zweites Auto mit pinkem Punkt, das ein Besucher per Handregler auf der anderen Spur fährt.
+# Bei True wird es zusätzlich gesucht, nur für seine Rundenzeiten. Der pinke Farbbereich oben schaltet
+# nichts ein, er erspart nur das Kalibrieren bei jedem Start.
+TRACK_PLAYER_CAR = True

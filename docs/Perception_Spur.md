@@ -1,6 +1,7 @@
 # Spur und Geschwindigkeit
 
 - Macht aus der Position des Autos in px eine Position auf der Spur in mm ab Start und eine Geschwindigkeit in mm/s.
+- Für das Player-Car, falls es mitgetrackt wird, nur den Anteil der Runde ab Start, für seine Rundenzeiten.
 - Grundlage ist das Polygon der Spur. Es wird beim Einrichten aus einer gefahrenen Runde aufgenommen.
 - Teil der [Perception](Perception.md). Code: `src/perception/track_map.py` (Polygon, Nullpunkt, Position), `calculate_speed()` in `perception.py`, Teilemaße in `src/track_parts.py`.
 
@@ -38,6 +39,7 @@ flowchart TD
         POS["<b>Position auf der Spur</b><br/>Lot aufs Polygon → Fortschritt<br/>→ mm ab Start"]
         GE["<b>Geschwindigkeit</b><br/>Weg in den letzten 0,1 s"]
         LEN --> POS --> GE
+        PC["<b>Player-Car</b><br/>Lot aufs Polygon<br/>der Modellspur<br/>→ Anteil der Runde"]
     end
 
     AT -.->|"eine Runde"| RA
@@ -46,13 +48,16 @@ flowchart TD
     FILE --> POS
     FILE -->|"tag_list, Spur"| LEN
     GE --> OUT(["mm ab Start, mm/s,<br/>Abstand zur Spur"])
+    AT -->|"pinker Punkt"| PC
+    FILE --> PC
+    PC --> OUTP(["Anteil der Runde<br/>des Player-Cars"])
 
     classDef einrichten fill:#fde2b0,stroke:#b36b00,stroke-width:2px,color:#000
     classDef messen fill:#cfe5f7,stroke:#0072b2,stroke-width:2px,color:#000
     classDef extern fill:#dee2e6,stroke:#495057,stroke-width:2px,color:#000
     class RA,NP einrichten
-    class LEN,POS,GE messen
-    class AT,SE,FILE,OUT extern
+    class LEN,POS,GE,PC messen
+    class AT,SE,FILE,OUT,OUTP extern
 ```
 
 ![Polygon und Position im Kamerabild](img/spur_fortschritt.png)
@@ -170,6 +175,16 @@ mm ab Start = (Fortschritt - Nullpunkt) mod 1 · Spurlänge
 - Startlinie: Von 4260 mm auf 10 mm wären es -4250 mm. Jeder Schritt wird deshalb in den Bereich von minus bis plus einer halben Runde verschoben, hier +19 mm. Eindeutig, weil das Auto in 0,1 s nie eine halbe Runde schafft.
 - Aussetzer: Bilder ohne Auto liefern keinen Wert. Ein kurzer Aussetzer fällt kaum auf, gerechnet wird über die Lücke hinweg. Dauert er länger als 0,1 s, gibt es keine Geschwindigkeit (`None`) statt der letzten.
 
+### Player-Car
+
+Vom Auto des Besuchers braucht es nur die Rundenzeiten, also den Moment, in dem es die Startlinie überfährt. Eine eigene Spur wird dafür nicht eingerichtet. Seine Position wird auf das Polygon der Modellspur projiziert, genau wie die des Modellautos.
+
+- Die beiden Spuren laufen parallel, etwa 57 mm auseinander. Der Fußpunkt landet deshalb auf gleicher Höhe der Strecke, nur auf der Nachbarspur.
+- In Kurven ist der Anteil der Runde dadurch etwas verzerrt, weil innen und außen verschieden lang sind. Für die Rundenzeit spielt das keine Rolle, gezählt wird nur der Sprung von fast 1 auf fast 0.
+- An der Startlinie stimmt er genau: Das Startteil ist gerade, das Lot steht dort senkrecht auf beiden Spuren. Der Nullpunkt kommt vom Anfang des Startteils zwischen den Spuren, beide Autos haben also dieselbe Startlinie.
+- Ohne eigene Spurlänge gibt es keine mm und keine Geschwindigkeit, nur den Anteil der Runde ab Start (`calculate_lap_fraction`).
+- Rundenzeiten misst die Steuerung mit `LapTimer` (`src/lap_timer.py`), für beide Autos gleich.
+
 ### Stellschrauben
 
 | Parameter | Standard | Wirkung |
@@ -184,3 +199,4 @@ mm ab Start = (Fortschritt - Nullpunkt) mod 1 · Spurlänge
 
 - Der Faktor mm pro px gilt nur im Mittel über die Runde. Wo das Objektiv das Bild zum Rand hin staucht, zeigt die Geschwindigkeit etwas zu wenig an, an anderen Stellen etwas zu viel.
 - Hat eine Strecke eine Kreuzung, ist direkt an der Kreuzung nicht eindeutig, welcher Abschnitt am nächsten liegt.
+- Player-Car: Liegt irgendwo ein anderer Streckenabschnitt näher als die Nachbarspur, kann sein Fußpunkt dort springen. Als Überfahrt zählt aber nur ein Rücksprung um mehr als eine halbe Runde, und eine Runde muss mindestens 0,5 s dauern.

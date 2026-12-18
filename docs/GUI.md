@@ -54,6 +54,7 @@ Das Kamerabild und alles darüber liegt in einer gemeinsamen Ansicht von pyqtgra
 | Tracking-Polygon | Linie, orange | die beim Einrichten aufgenommene Spur, zum ersten Punkt geschlossen |
 | Heatmap Throttle, Heatmap Geschwindigkeit, Heatmap Geschwindigkeit korrigiert | Linie, jeder Abschnitt in eigener Farbe, mit Legende, immer höchstens eine an | mittlerer Throttle des Modells beziehungsweise mittlere Geschwindigkeit über die aktuelle Fahrt, siehe [Heatmaps](GUI_Heatmap.md) |
 | Crash-Punkt | großer Punkt, rot und halb durchsichtig | wo die Crash-Erkennung den Crash verortet: bei „off_lane“ die Stelle neben der Spur, bei „not_detected“ die letzte Stelle, an der das Auto noch erkannt war, bei „no_reaction“ die Stelle, an der es stehen geblieben ist. Zum Prüfen, ob ein Crash an der richtigen Stelle erkannt wird. Den Rückblick, mit dem das Training die Strafe noch weiter zurückverlegt, zeigt er nicht. Erkannt wird nur, solange das Modell fährt. Bleibt stehen, bis der nächste Befehl kommt |
+| Player-Car-Punkt | Punkt, pink mit weißem Rand | die erkannte Position des pinken Punkts auf dem Player-Car, nur mit `TRACK_PLAYER_CAR` in `config.py` |
 | Auto-Punkt | Punkt, orange mit weißem Rand | die erkannte Position des blauen Punkts, verschwindet bei „nicht erkannt“ |
 
 Was später hinzugefügt wird, liegt oben. Der Auto-Punkt verdeckt deshalb die Spur und nicht umgekehrt, und er bleibt auch über dem großen Crash-Punkt sichtbar.
@@ -89,6 +90,8 @@ Unten links liegen die Messwerte als halbdurchsichtiger Kasten über dem Bild, w
 | throttle | was zuletzt an den Arduino ging, 0 bis 100 |
 | lap (s) | Zeit der letzten vollständigen Runde beim Fahren |
 | best (s) | beste Runde seit dem Start der GUI, dem letzten Modellwechsel oder dem letzten Einrichten der Strecke |
+| player | nur mit `TRACK_PLAYER_CAR`: grün „found“, wenn der pinke Punkt im letzten Bild erkannt wurde, sonst rot „not found“ |
+| player lap (s), player best (s) | nur mit `TRACK_PLAYER_CAR`: Rundenzeiten des Player-Cars. Gemessen wird immer, nicht nur beim Fahren, denn der Besucher kann auch fahren, während das Modell steht. Ein Modellwechsel löscht sie nicht, das Einrichten der Strecke schon |
 
 Die Rundenzeiten misst der Controller, nicht die GUI. Er sieht jedes Kamerabild und misst deshalb auf etwa 17 ms genau, die GUI sähe nur jedes zweite. Die angefangene erste Runde einer Fahrt zählt nicht, ebenso eine Runde, in der das Auto zwischendurch nicht erkannt war. Nach einem Abflug wird es vielleicht woanders wieder eingesetzt, und dann stimmt die Zeit nicht.
 
@@ -107,7 +110,7 @@ Dass der Kasten über dem Bild liegt, erledigt das Layout von Qt: Kamerabild, Ka
 | Rescan | Strecke einrichten, das Auto fährt dabei eine langsame Runde | Arduino verbunden, kein anderer Befehl läuft |
 | Back to start | langsam bis kurz vor den Start fahren | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
 | Train | geladenes Modell auf der echten Bahn weitertrainieren (siehe [Training auf der echten Bahn](Training_echte_Bahn.md)), ■ stoppt und speichert das Modell, in der Modellauswahl erscheint es nach einem Neustart der GUI | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
-| Calibrate blue, Calibrate green | nach einem Klick auf den blauen beziehungsweise grünen Punkt im Kamerabild dessen Farbbereich neu messen | Kamerabild da, kein anderer Befehl läuft, auch ohne Arduino |
+| Calibrate blue, Calibrate pink | nach einem Klick auf den blauen beziehungsweise pinken Punkt im Kamerabild dessen Farbbereich neu messen | Kamerabild da, kein anderer Befehl läuft, auch ohne Arduino |
 
 ▶ und ■ sind derselbe Knopf. Er zeigt ■, sobald irgendein Befehl läuft, auch beim Einrichten und beim Fahren zum Start. So hält derselbe Knopf das Auto in jeder Lage an.
 
@@ -119,7 +122,7 @@ Ein Klick legt nur den Befehl beim Controller ab und kehrt sofort zurück. Ob de
 
 #### Kalibrieren
 
-Wird das Auto bei anderem Licht nicht mehr erkannt, drückt man Calibrate blue und klickt auf den blauen Punkt. Das Auto steht dabei still. Für den grünen Punkt gibt es Calibrate green. Er wird bisher nur kalibriert und noch nicht getrackt. Der Knopf bleibt bis zum Klick gedrückt, ein zweiter Druck bricht ab, und es ist immer höchstens einer der beiden gedrückt. Ohne den Knopf würde jeder versehentliche Klick ins Bild die Farbe verstellen. Solange er gedrückt ist, sind alle Ebenen ausgeblendet, weil sonst der Auto-Punkt den blauen Punkt verdeckt. Es sind zwei Knöpfe, damit ein Klick daneben nicht die falsche Farbe verstellt.
+Wird das Auto bei anderem Licht nicht mehr erkannt, drückt man Calibrate blue und klickt auf den blauen Punkt. Das Auto steht dabei still. Für den pinken Punkt auf dem Player-Car gibt es Calibrate pink. Der Knopf ist immer da, gesucht wird der pinke Punkt aber nur mit `TRACK_PLAYER_CAR`. Der Knopf bleibt bis zum Klick gedrückt, ein zweiter Druck bricht ab, und es ist immer höchstens einer der beiden gedrückt. Ohne den Knopf würde jeder versehentliche Klick ins Bild die Farbe verstellen. Solange er gedrückt ist, sind alle Ebenen ausgeblendet, weil sonst der Auto-Punkt den blauen Punkt verdeckt. Es sind zwei Knöpfe, damit ein Klick daneben nicht die falsche Farbe verstellt.
 
 ```mermaid
 sequenceDiagram
@@ -127,7 +130,7 @@ sequenceDiagram
     participant G as GUI
     participant C as Controller
     participant P as Perception
-    U->>G: Calibrate blue oder green, dann Klick auf den Punkt
+    U->>G: Calibrate blue oder pink, dann Klick auf den Punkt
     G->>C: Klickstelle in px und Farbe
     C->>P: Farbbereich an der Stelle neu messen
     P-->>C: kalibriert oder Farbe nicht gefunden
@@ -169,6 +172,7 @@ Python bearbeitet ein Signal erst, wenn es wieder eigenen Code ausführt. Das pa
 | Abfragetakt (`TELEMETRY_INTERVAL_MS`) | 33 ms | wie oft die GUI den Controller abfragt und neu zeichnet |
 | Farbe der Spur (`LANE_COLOR`) | Orange | wie in der Skizze |
 | Farbe des Auto-Punkts (`CAR_COLOR`) | Orange | wie in der Skizze, mit weißem Rand, damit er sich von der Spur abhebt |
+| Farbe des Player-Car-Punkts (`PLAYER_CAR_COLOR`) | Pink | wie der Punkt auf dem Auto, deutlich anders als das Orange von Spur und Modellauto |
 | Farbe des Crash-Punkts (`CRASH_COLOR`) | Rot, halb durchsichtig | Spur und Kamerabild bleiben darunter sichtbar. Vom Auto-Punkt unterscheidet er sich vor allem durch die Größe |
 | Farben für erkannt und nicht erkannt (`FOUND_COLOR`, `NOT_FOUND_COLOR`) | Grün, Rot | in den Statuswerten, Rot auch für die Absturzmeldung |
 | Schriftgrößen und Abstände (`STYLE_SHEET`) |  | wie bei CSS für Webseiten |

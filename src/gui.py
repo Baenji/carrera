@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 )
 import pyqtgraph as pg
 
+import config
 from control import Controller, Telemetry, find_model_files
 from heatmap import HeatmapCurve, HeatmapLegend, TrackHeatmap
 from snapshot import Snapshot
@@ -52,6 +53,7 @@ from snapshot import Snapshot
 TELEMETRY_INTERVAL_MS = 33  # etwa 30 Abfragen pro Sekunde, wie im Sequenzdiagramm
 LANE_COLOR = "#ff922b"  # orange wie in der Skizze
 CAR_COLOR = "#ff922b"
+PLAYER_CAR_COLOR = "#f06595"  # pink wie der Punkt auf dem Player-Car
 # Kräftiges Rot, etwas durchsichtig, damit Spur und Kamerabild darunter sichtbar bleiben. Vom
 # orangen Auto-Punkt unterscheidet er sich vor allem durch die Größe.
 CRASH_COLOR = "#e03131b0"
@@ -69,7 +71,7 @@ COMMAND_NAMES = {
     "train": "Training",
     "calibrate_dot": "Punkt wird kalibriert",
 }
-CALIBRATION_DOT_NAMES = {"blue": "blauen", "green": "grünen"}  # Punkte, die sich kalibrieren lassen
+CALIBRATION_DOT_NAMES = {"blue": "blauen", "pink": "pinken"}  # Punkte, die sich kalibrieren lassen
 STYLE_SHEET = """
 QPushButton { font-size: 18px; padding: 6px 16px; }
 QPushButton#panel { padding: 0; }
@@ -123,6 +125,16 @@ def create_status_text(telemetry: Telemetry) -> str:
         f"lap (s): {format_value(telemetry.last_lap_seconds, 2)}",
         f"best (s): {format_value(telemetry.best_lap_seconds, 2)}",
     ]
+    if config.TRACK_PLAYER_CAR:
+        if snapshot is not None and snapshot.player_car_position_px is not None:
+            player_text = color_text("found", FOUND_COLOR)
+        else:
+            player_text = color_text("not found", NOT_FOUND_COLOR)
+        detection_lines.insert(2, f"player: {player_text}")
+        value_lines += [
+            f"player lap (s): {format_value(telemetry.player_last_lap_seconds, 2)}",
+            f"player best (s): {format_value(telemetry.player_best_lap_seconds, 2)}",
+        ]
     return "<br>".join(detection_lines) + "<hr>" + "<br>".join(value_lines)
 
 
@@ -193,6 +205,9 @@ class MainWindow(QMainWindow):
         self.corrected_speed_curve = HeatmapCurve()
         self.crash_point = pg.ScatterPlotItem(size=36, brush=pg.mkBrush(CRASH_COLOR), pen=pg.mkPen("w", width=2))
         self.car_point = pg.ScatterPlotItem(size=14, brush=pg.mkBrush(CAR_COLOR), pen=pg.mkPen("w", width=2))
+        self.player_car_point = pg.ScatterPlotItem(
+            size=14, brush=pg.mkBrush(PLAYER_CAR_COLOR), pen=pg.mkPen("w", width=2)
+        )
         # Was später hinzukommt, liegt oben. Der Auto-Punkt liegt über dem Crash-Punkt, sonst wäre
         # er unter dem großen Punkt verschwunden, wenn das Auto nach einem Crash dort steht.
         for item in (
@@ -202,6 +217,7 @@ class MainWindow(QMainWindow):
             self.speed_curve,
             self.corrected_speed_curve,
             self.crash_point,
+            self.player_car_point,
             self.car_point,
         ):
             self.view.addItem(item)
@@ -230,14 +246,17 @@ class MainWindow(QMainWindow):
         panel_layout.addWidget(QLabel("Visuals", objectName="heading"))
         checkboxes = {}
         self.layers = []  # (Ebene, Checkbox), um beim Kalibrieren alle Ebenen kurz auszublenden
-        for name, item, legend, visible in (
+        layer_settings = [
             ("Tracking-Polygon", self.lane_curve, None, True),
             ("Auto-Punkt", self.car_point, None, True),
             ("Crash-Punkt", self.crash_point, None, True),
             ("Heatmap Throttle", self.throttle_curve, self.throttle_legend, False),
             ("Heatmap Geschwindigkeit", self.speed_curve, self.speed_legend, False),
             ("Heatmap Geschwindigkeit korrigiert", self.corrected_speed_curve, self.corrected_speed_legend, False),
-        ):
+        ]
+        if config.TRACK_PLAYER_CAR:  # ohne Player-Car bleibt sein Punkt leer, die Checkbox wäre nutzlos
+            layer_settings.insert(2, ("Player-Car-Punkt", self.player_car_point, None, True))
+        for name, item, legend, visible in layer_settings:
             checkbox = QCheckBox(name)
             checkbox.setChecked(visible)
             item.setVisible(visible)
@@ -388,7 +407,7 @@ class MainWindow(QMainWindow):
         self.lane_curve.setData(closed_polygon[:, 0], closed_polygon[:, 1])
 
     def draw_snapshot(self, snapshot: Snapshot) -> None:
-        """Kamerabild, Auto-Punkt und Crash-Punkt für einen neuen Snapshot."""
+        """Kamerabild, Auto-Punkt, Player-Car-Punkt und Crash-Punkt für einen neuen Snapshot."""
         # OpenCV liefert BGR. Ohne levels zeigt pyqtgraph die uint8-Werte direkt an, mit levels
         # würde es jedes Bild in Python umrechnen (mehrere ms pro Bild).
         frame_rgb = cv2.cvtColor(snapshot.frame, cv2.COLOR_BGR2RGB)
@@ -401,6 +420,12 @@ class MainWindow(QMainWindow):
             self.car_point.clear()
         else:
             self.car_point.setData([snapshot.position_px[0]], [snapshot.position_px[1]])
+        if snapshot.player_car_position_px is None:  # immer None ohne config.TRACK_PLAYER_CAR
+            self.player_car_point.clear()
+        else:
+            self.player_car_point.setData(
+                [snapshot.player_car_position_px[0]], [snapshot.player_car_position_px[1]]
+            )
         # Der Crash steht in jedem Snapshot, bis der Controller den nächsten Befehl bekommt. So lange
         # bleibt auch der Punkt stehen, nach dem automatischen Stopp also, bis man ▶ oder ■ drückt.
         if snapshot.crash is None:
