@@ -1,16 +1,51 @@
 from datetime import datetime
-from stable_baselines3 import PPO
+import torch
+from stable_baselines3 import PPO, SAC
 from environment import CarreraEnv
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
-from stable_baselines3.common.callbacks import EvalCallback 
+from stable_baselines3.common.callbacks import EvalCallback
+
+# Welcher Algorithmus trainiert wird: "ppo" oder "sac"
+ALGORITHM = "sac"
 
 if __name__ == "__main__":
-    name = "ppo_" + datetime.now().strftime("%Y-%m-%d_%H-%M") # eindeutiger Name pro Training, z. B. ppo_2026-11-20_14-30
+    # Die Netze sind winzig: Das Verteilen auf mehrere CPU-Threads kostet mehr Zeit, als es bringt
+    torch.set_num_threads(1)
+
+    name = f"{ALGORITHM}_" + datetime.now().strftime("%Y-%m-%d_%H-%M") # eindeutiger Name pro Training, z. B. ppo_2026-11-20_14-30
+
+    if ALGORITHM == "ppo":
+        # PPO ist On-Policy: sammelt n_steps pro Env, lernt daraus und wirft die Daten weg -> braucht viele Schritte, mehrere Envs helfen
+        n_envs = 8
+        total_timesteps = 2_500_000
+    elif ALGORITHM == "sac":
+        # SAC ist Off-Policy: speichert alle Erfahrungen im Replay Buffer und lernt immer wieder daraus -> braucht deutlich weniger Schritte
+        # 8 Envs: pro Lernschritt kommen 8 neue Erfahrungen dazu statt einer -> ca. 8x schneller
+        n_envs = 8
+        total_timesteps = 500_000
+    else:
+        raise ValueError(f"Unbekannter Algorithmus: {ALGORITHM}")
 
     # DummyVecEnv parallelisiert nicht
-    env = make_vec_env(CarreraEnv, n_envs=8, vec_env_cls=DummyVecEnv) # erzeugt 8 Simulationen die abwechselnd je einen Schritt machen (nicht parallel) -> vielfältigere Daten pro Runde
-    model = PPO("MlpPolicy", env,
+    env = make_vec_env(CarreraEnv, n_envs=n_envs, vec_env_cls=DummyVecEnv) # erzeugt n_envs Simulationen die abwechselnd je einen Schritt machen (nicht parallel) -> vielfältigere Daten pro Runde
+
+    if ALGORITHM == "sac":
+        model = SAC("MlpPolicy", env,
+                gamma=0.9967, # wie bei PPO: hängt an dt, ca. 5 s Vorausschau
+                learning_rate=3e-4, # Standardwert von SAC
+                buffer_size=300_000, # so viele Erfahrungen werden gespeichert, die ältesten fallen raus
+                learning_starts=5_000, # die ersten Schritte nur zufällig fahren und sammeln, erst dann lernen
+                batch_size=256, # Erfahrungen pro Gradientenschritt, zufällig aus dem Buffer gezogen
+                train_freq=1, # nach jeder Runde (ein Schritt in allen n_envs, also 8 Erfahrungen) ...
+                gradient_steps=1, # ... ein Lernschritt
+                tau=0.005, # wie schnell das Zielnetz dem gelernten Netz nachzieht (klein = stabiler)
+                verbose=1, tensorboard_log="./tb_logs/",
+                use_sde=True, # wie bei PPO: Abweichung bleibt mehrere Schritte gleich
+                sde_sample_freq=24, # alle 24 Schritte neue Abweichung
+                policy_kwargs=dict(log_std_init=-2)) # Startwert der Streuung, wird mitgelernt
+    else:
+        model = PPO("MlpPolicy", env,
                 gamma= 0.9967, # wie stark zukünftige Rewards zählen
                 n_steps= 768, # Schritt pro Simulattion vor jedem Lernen -> 8*768=6144 Erfahrungen pro Rollout -> danach wird gelernt
                 batch_size=256, # Erfahrungen pro Gradientenschritt -> 6144/256 = 24 Schritte pro Epoche (statt 96 bei 64), schneller und ruhiger
@@ -25,13 +60,13 @@ if __name__ == "__main__":
     eval_cb = EvalCallback(
         CarreraEnv(),                                  # eigenes Env nur zum Testen
         best_model_save_path=f"models/{name}",         # Ordner, darin liegt best_model.zip
-        eval_freq=25_000 // 8,                         # alle 50k Schritte testen (zählt pro Env, daher // n_envs)
+        eval_freq=25_000 // n_envs,                    # alle 25k Schritte testen (zählt pro Env, daher // n_envs)
         n_eval_episodes=20,                            # über 20 Episoden mitteln
         deterministic=True,                            # ohne Rauschen testen, so wie du später fährst
     )
 
     # total_timesteps zählt env.step()-Aufrufe über alle Instanzen zusammen (1 Timestep = 1/60 s in einer Instanz)
-    model.learn(total_timesteps=2_500_000, tb_log_name=name, callback=eval_cb)
+    model.learn(total_timesteps=total_timesteps, tb_log_name=name, callback=eval_cb)
     model.save(f"models/{name}") # wird nie überschrieben, weil jeder Name anders ist
     print(f"Modell gespeichert: models/{name}.zip")
 
