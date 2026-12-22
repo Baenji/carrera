@@ -38,3 +38,6 @@ GREEN_DOT_HSV_HIGH = (42, 255, 255)
 # Bei True wird es zusätzlich gesucht, nur für seine Rundenzeiten. Der grüne Farbbereich oben schaltet
 # nichts ein, er erspart nur das Kalibrieren bei jedem Start.
 TRACK_PLAYER_CAR = True
+
+# Battle (Knopf in der GUI): So viele Runden fahren Modell und Spieler gegeneinander.
+BATTLE_LAPS = 5

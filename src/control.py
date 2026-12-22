@@ -3,6 +3,7 @@
 Das Frontend kennt nur den Controller:
   controller = Controller()
   controller.start_driving(), stop(), start_track_setup(), start_drive_to_start()
+  controller.start_battle()    Rennen gegen das Player-Car: Countdown, config.BATTLE_LAPS Runden, Ergebnis
   controller.start_training()  geladenes Modell auf der echten Bahn weitertrainieren, bis stop()
   controller.start_dot_calibration(klick, farbe)  Farbbereich des blauen oder grünen Punkts messen
   controller.get_telemetry()   etwa 30-mal pro Sekunde, aus dem GUI-Thread
@@ -16,9 +17,9 @@ kein Gas, damit das Frontend immer ein Live-Bild hat. Stopp ist einfach der Befe
 Pro Kamerabild entsteht ein Snapshot (siehe snapshot.py): perception und state.py füllen ihn, der
 Controller hängt Aktion, Throttle und Crash an und legt ihn für das Frontend ab. Ablauf wie im
 Sequenzdiagramm im Wiki (Architektur, Frontend). Die Crash-Erkennung prüft nur, solange das Modell
-fährt (Befehl drive) oder eine Trainingsepisode läuft. Erkennt sie beim Fahren einen Crash, nimmt
-der Controller das Gas weg, wartet, bis das Auto wieder auf der Spur steht, und fährt dann weiter.
-Die Befehle drive und train zeichnet run_recorder.py auf.
+fährt (Befehle drive und battle) oder eine Trainingsepisode läuft. Erkennt sie beim Fahren einen
+Crash, nimmt der Controller das Gas weg, wartet, bis das Auto wieder auf der Spur steht, und fährt
+dann weiter. Die Befehle drive, battle und train zeichnet run_recorder.py auf.
 
 Training auf der echten Bahn (Befehl train, siehe real_training/): PPO läuft in einem eigenen
 Thread, das Env dort holt pro Schritt mit step_training() den Snapshot des nächsten Kamerabilds.
@@ -66,8 +67,12 @@ LAP_TIMEOUT_SECONDS = 60.0  # so lange darf die langsame Runde beim Einrichten d
 # Die Hand soll nach dem Einsetzen erst weg sein. Wie ON_LANE_SECONDS in real_training/environment.py.
 ON_LANE_SECONDS_AFTER_CRASH = 0.35
 FPS_WINDOW_SECONDS = 1.0  # fps = verarbeitete Bilder in diesem Zeitfenster, pro Sekunde
-COMMANDS_NEEDING_ARDUINO = ("drive", "set_up_track", "drive_to_start", "train")
-RECORDED_COMMANDS = ("drive", "train")  # diese Befehle zeichnet run_recorder.py auf
+BATTLE_COUNTDOWN_SECONDS = 4.5  # vom Klick auf Battle bis zum Start. Ab 3 zählt die GUI herunter.
+# So lange hat der Spieler im Battle noch Zeit, wenn das Modell schon im Ziel ist. Danach gibt es das
+# Ergebnis auch ohne ihn, sonst würde es bei einem Spieler, der aufgibt, nie erscheinen.
+BATTLE_PLAYER_FINISH_SECONDS = 15.0
+COMMANDS_NEEDING_ARDUINO = ("drive", "battle", "set_up_track", "drive_to_start", "train")
+RECORDED_COMMANDS = ("drive", "battle", "train")  # diese Befehle zeichnet run_recorder.py auf
 # Beim Training wartet der Worker nach jedem Bild so lange auf den Throttle vom Env. Das Env braucht
 # normalerweise unter 1 ms. Kommt nichts, lernt PPO gerade oder das Env wartet auf das Auto, dann
 # nimmt der Worker das Gas weg.
@@ -105,13 +110,23 @@ def convert_action_to_throttle(action: float) -> int:
 
 
 @dataclass(frozen=True)
+class BattleResult:
+    """Ergebnis eines zu Ende gefahrenen Battles."""
+
+    model_lap_times_seconds: tuple[float, ...]  # immer config.BATTLE_LAPS Runden
+    player_lap_times_seconds: tuple[float, ...]  # weniger, wenn der Spieler nicht ins Ziel kam
+    player_won: bool  # Wer zuerst alle Runden gefahren ist, gewinnt
+
+
+@dataclass(frozen=True)
 class Telemetry:
     """Was das Frontend bei jeder Abfrage bekommt."""
 
     snapshot: Snapshot | None  # letzter fertiger Snapshot, None vor dem ersten Bild
     lane_polygon: np.ndarray | None  # Spur in px, None ohne eingerichtete Strecke
     fps: int  # verarbeitete Bilder pro Sekunde im Worker
-    running_command: str  # "watch", "drive", "set_up_track", "drive_to_start", "train" oder "calibrate_dot"
+    # "watch", "drive", "battle", "set_up_track", "drive_to_start", "train" oder "calibrate_dot"
+    running_command: str
     arduino_connected: bool  # ohne Arduino gehen nur watch und das Live-Bild
     worker_running: bool  # False nach einem unerwarteten Fehler, dann hilft nur ein Neustart
     message: str  # letzte Meldung, z. B. ein Fehler beim Einrichten, sonst ""
@@ -128,6 +143,9 @@ class Telemetry:
     lap_count: int
     player_lap_count: int
     track_layout: tuple[list[str], str] | None  # (tag_list, Spur) der eingerichteten Strecke, sonst None
+    # Battle: Zeit bis zum Start, nach dem Start negativ. None, wenn kein Battle läuft.
+    seconds_to_battle_start: float | None
+    battle_result: BattleResult | None  # letztes Battle, None davor und während eines neuen
 
 
 class Controller:
@@ -156,9 +174,12 @@ class Controller:
         self.run_recorder = RunRecorder()
         self.frame_times: deque[float] = deque()  # Zeitpunkte der Bilder im fps-Fenster
         self.fps = 0
-        # Rundenzeiten, nur beim Fahren (drive). Ein Crash zählt bei beiden Autos zur Rundenzeit.
+        # Rundenzeiten, nur beim Fahren (drive und battle). Ein Crash zählt bei beiden Autos zur Rundenzeit.
         self.model_lap_timer = LapTimer()
         self.player_lap_timer = LapTimer()
+        self.model_driving = False  # True, solange das Modell fährt, nur dann prüft die Crash-Erkennung
+        self.battle_start_seconds: float | None = None  # wann der Countdown endet, None ohne Battle
+        self.battle_result: BattleResult | None = None
         # Training auf der echten Bahn: Übergabe zwischen Worker und Env (siehe train)
         self.training_snapshots: queue.Queue[Snapshot] = queue.Queue()
         self.training_throttles: queue.Queue[int] = queue.Queue()
@@ -171,6 +192,9 @@ class Controller:
 
     def start_driving(self) -> None:
         self.commands.put("drive")
+
+    def start_battle(self) -> None:
+        self.commands.put("battle")
 
     def start_track_setup(self) -> None:
         self.commands.put("set_up_track")
@@ -204,6 +228,11 @@ class Controller:
             track_layout = self.perception.get_track_layout()
         except TrackError:  # noch keine Strecke, oder sie passt nicht zur Spur in config.py
             track_layout = None
+        battle_start_seconds = self.battle_start_seconds  # einmal lesen, der Worker kann es ändern
+        if battle_start_seconds is None:
+            seconds_to_battle_start = None
+        else:
+            seconds_to_battle_start = battle_start_seconds - time.perf_counter()
         return Telemetry(
             snapshot=self.latest_snapshot,
             lane_polygon=self.perception.get_lane_polygon(),
@@ -220,6 +249,8 @@ class Controller:
             lap_count=self.model_lap_timer.lap_count,
             player_lap_count=self.player_lap_timer.lap_count,
             track_layout=track_layout,
+            seconds_to_battle_start=seconds_to_battle_start,
+            battle_result=self.battle_result,
         )
 
     def load_model(self, model_file: Path) -> None:
@@ -277,6 +308,7 @@ class Controller:
         command_functions = {
             "watch": self.watch,
             "drive": self.drive,
+            "battle": self.battle,
             "set_up_track": self.set_up_track,
             "drive_to_start": self.drive_to_start,
             "train": self.train,
@@ -307,6 +339,8 @@ class Controller:
                     self.message = str(error)
                 finally:
                     self.set_throttle(0)
+                    self.model_driving = False
+                    self.battle_start_seconds = None
                     self.run_recorder.stop()
         # Unerwartete Fehler beenden den Thread, das Gas ist durch finally schon 0. SystemExit, weil
         # camera.read_frame() damit abbricht, wenn die Kamera keine Bilder mehr liefert.
@@ -333,7 +367,7 @@ class Controller:
         # Sonst bleibt nur ein schon erkannter Crash im Snapshot, damit das Frontend ihn nach dem
         # Anhalten weiter anzeigt.
         training_episode = self.running_command == "train" and self.training_episode_running
-        if self.running_command == "drive" or training_episode:
+        if self.model_driving or training_episode:
             self.crash_detector.check(snapshot)  # braucht den Throttle, deshalb erst hier
         else:
             snapshot.crash = self.crash_detector.crash
@@ -341,7 +375,7 @@ class Controller:
         while snapshot.time_seconds - self.frame_times[0] > FPS_WINDOW_SECONDS:
             self.frame_times.popleft()
         self.fps = round(len(self.frame_times) / FPS_WINDOW_SECONDS)
-        self.run_recorder.record(snapshot)  # schreibt nur, solange drive oder train läuft
+        self.run_recorder.record(snapshot)  # schreibt nur bei den Befehlen aus RECORDED_COMMANDS
         # Eine Zuweisung: Das Frontend sieht den alten oder den neuen Snapshot, nie einen halben.
         # Danach wird er nicht mehr verändert.
         self.latest_snapshot = snapshot
@@ -408,8 +442,10 @@ class Controller:
                 self.message = "Auto steht am Start."
                 return
 
-    def drive(self) -> None:
+    def drive(self, lap_limit: int | None = None) -> None:
         """Fährt, bis ein neuer Befehl kommt: pro Snapshot Aktion vom Modell holen, als Throttle senden.
+
+        lap_limit: Im Battle ist nach so vielen Runden des Modells Schluss. None = ohne Ende.
 
         Crash: Gas weg und warten, bis das Auto ON_LANE_SECONDS_AFTER_CRASH lang wieder auf der Spur
         steht, dann weiterfahren, wie beim Training auf der echten Bahn (real_training/environment.py).
@@ -420,8 +456,9 @@ class Controller:
         lane_length_mm = track_parts.calculate_lane_length(tag_list, lane)
         # Jede Fahrt ist ein neues Rennen: Zeiten beider Autos vergessen. Gemessen wird erst ab der
         # ersten Überfahrt der Startlinie, die Runde, in der die Autos gerade stehen, zählt nicht.
-        self.model_lap_timer.reset()
-        self.player_lap_timer.reset()
+        self.model_lap_timer.reset(lap_limit)
+        self.player_lap_timer.reset(lap_limit)
+        self.model_driving = True
         waiting_after_crash = False  # True ab dem Crash, bis das Auto wieder auf der Spur steht
         on_lane_since_seconds: float | None = None  # seit wann es nach dem Crash auf der Spur steht
         must_leave_lane = False  # nach no_reaction: erst von der Spur weg, dann zählt das Einsetzen
@@ -466,6 +503,8 @@ class Controller:
             self.model_lap_timer.update(snapshot.time_seconds, lap_fraction)
             self.player_lap_timer.update(snapshot.time_seconds, snapshot.player_car_lap_fraction)
             self.publish(snapshot)  # prüft auch auf einen Crash
+            if self.model_lap_timer.is_finished():  # nur im Battle
+                return
             if snapshot.crash is not None:
                 # Ab dem nächsten Bild warten. Das Gas geht dort weg, für dieses Bild ist es schon gesendet.
                 self.set_throttle(0)
@@ -478,6 +517,56 @@ class Controller:
                     self.message = f"Crash ({snapshot.crash.reason}), Auto wieder auf die Spur setzen."
             if self.new_command_waiting():
                 return
+
+    def battle(self) -> None:
+        """Rennen gegen das Player-Car: Countdown, dann fährt das Modell config.BATTLE_LAPS Runden.
+
+        Das Modell hält nach seiner letzten Runde an. Ist der Spieler dann noch unterwegs, darf er
+        BATTLE_PLAYER_FINISH_SECONDS lang zu Ende fahren. Danach steht das Ergebnis in battle_result.
+        Ein neuer Befehl (■) bricht jederzeit ab, dann gibt es kein Ergebnis.
+        """
+        self.battle_result = None
+        for lap_timer in (self.model_lap_timer, self.player_lap_timer):
+            lap_timer.reset()  # damit die GUI im Countdown keine alten Zeiten zeigt
+        # Countdown: nur messen, das Auto steht. Die GUI zeigt ihn über seconds_to_battle_start an.
+        self.battle_start_seconds = time.perf_counter() + BATTLE_COUNTDOWN_SECONDS
+        for snapshot in self.perception.generate_measurements():
+            self.publish(snapshot)
+            if self.new_command_waiting():
+                return
+            if snapshot.time_seconds >= self.battle_start_seconds:
+                break
+
+        self.drive(lap_limit=config.BATTLE_LAPS)
+        self.set_throttle(0)
+        self.model_driving = False  # das Auto steht jetzt mit Absicht, das ist kein Crash
+        if not self.model_lap_timer.is_finished():
+            return  # abgebrochen
+
+        if not self.player_lap_timer.is_finished():
+            self.message = (
+                f"Modell im Ziel, der Spieler hat noch höchstens {BATTLE_PLAYER_FINISH_SECONDS:.0f} s."
+            )
+            end_time = time.perf_counter() + BATTLE_PLAYER_FINISH_SECONDS
+            for snapshot in self.perception.generate_measurements():
+                self.player_lap_timer.update(snapshot.time_seconds, snapshot.player_car_lap_fraction)
+                self.publish(snapshot)
+                if self.new_command_waiting():
+                    return
+                if self.player_lap_timer.is_finished() or snapshot.time_seconds > end_time:
+                    break
+
+        # Im Ziel steht in lap_start_seconds der Zieleinlauf (siehe LapTimer.reset)
+        player_won = (
+            self.player_lap_timer.is_finished()
+            and self.player_lap_timer.lap_start_seconds < self.model_lap_timer.lap_start_seconds
+        )
+        self.battle_result = BattleResult(
+            tuple(self.model_lap_timer.lap_times_seconds),
+            tuple(self.player_lap_timer.lap_times_seconds),
+            player_won,
+        )
+        self.message = "Battle beendet."
 
     def train(self) -> None:
         """Fährt fürs Training, bis ein neuer Befehl kommt: reicht jeden Snapshot ans Env und setzt

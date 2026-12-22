@@ -14,6 +14,9 @@ telemetry.lap_count und telemetry.player_lap_count, dass eine Runde fertig ist, 
 zugehörige letzte Rundenzeit ein: unter dem geladenen Modell bzw. unter dem Namen im Feld
 „Spieler“. Das passiert auch, wenn die Leiste zugeklappt ist.
 
+Im Battle (battle.py) wird nicht Runde für Runde eingetragen, sondern alles auf einmal am Ende: das
+Modell von selbst, der Spieler erst, wenn er im Ergebnis-Popup seinen Namen eingibt.
+
 Getrennt nach Strecke und Spur, weil Zeiten nur dort vergleichbar sind. Nach einem Umbau beginnt
 das Leaderboard für die neue Strecke leer, die Zeiten der alten bleiben gespeichert.
 """
@@ -101,12 +104,13 @@ class Leaderboard:
         temporary_file.replace(self.file_path)
 
     def add_laps(
-        self, track_key: str, driver_name: str, driver_type: str, new_laps: int, last_lap_seconds: float
+        self, track_key: str, driver_name: str, driver_type: str, new_laps: int, lap_seconds: float
     ) -> None:
         """Zählt neue Runden dazu und merkt sich die Zeit, wenn sie die neue Bestzeit ist.
 
-        driver_type ist MODEL oder HUMAN. new_laps ist fast immer 1. Nur wenn die GUI hängt, können
-        zwei Runden zwischen zwei Abfragen fertig werden. Dann ist nur die Zeit der letzten bekannt.
+        driver_type ist MODEL oder HUMAN. Beim Fahren ist new_laps fast immer 1. Nur wenn die GUI hängt,
+        können zwei Runden zwischen zwei Abfragen fertig werden. Dann ist nur die Zeit der letzten
+        bekannt. Nach einem Battle kommen alle Runden auf einmal, lap_seconds ist dann die beste davon.
         """
         if driver_type not in DRIVER_TYPE_NAMES:
             raise ValueError(f"Unbekannte Fahrer-Art {driver_type!r}, erlaubt sind {list(DRIVER_TYPE_NAMES)}")
@@ -116,8 +120,8 @@ class Leaderboard:
             {"driver_type": driver_type, "best_lap_seconds": None, "best_lap_date": None, "laps": 0},
         )
         entry["laps"] += new_laps
-        if entry["best_lap_seconds"] is None or last_lap_seconds < entry["best_lap_seconds"]:
-            entry["best_lap_seconds"] = round(last_lap_seconds, 3)
+        if entry["best_lap_seconds"] is None or lap_seconds < entry["best_lap_seconds"]:
+            entry["best_lap_seconds"] = round(lap_seconds, 3)
             entry["best_lap_date"] = datetime.now().strftime("%Y-%m-%d %H:%M")
         self.save()
 
@@ -204,8 +208,8 @@ class LeaderboardPanel(QWidget):
         Player-Car ein."""
         model_name = create_model_name(telemetry.model_name)
         model_laps_added = player_laps_added = False
-        # Rundenzeiten gibt es nur beim Fahren (drive). Bei einer neuen Fahrt fangen die Zähler wieder
-        # bei 0 an, dann ist die Differenz negativ und es wird nichts eingetragen.
+        # Nur beim Fahren (drive), ein Battle wird erst am Ende eingetragen. Bei einer neuen Fahrt fangen
+        # die Zähler wieder bei 0 an, dann ist die Differenz negativ und es wird nichts eingetragen.
         if telemetry.running_command == "drive" and telemetry.track_layout is not None:
             track_key = create_track_key(*telemetry.track_layout)
             model_laps_added = self.record_laps(
@@ -235,12 +239,12 @@ class LeaderboardPanel(QWidget):
             self.refresh()
 
     def record_laps(
-        self, track_key: str, driver_name: str, driver_type: str, new_laps: int, last_lap_seconds: float | None
+        self, track_key: str, driver_name: str, driver_type: str, new_laps: int, lap_seconds: float | None
     ) -> bool:
         """Trägt neue Runden ein, falls es welche gibt. True, wenn etwas eingetragen wurde."""
-        if new_laps <= 0 or last_lap_seconds is None:
+        if new_laps <= 0 or lap_seconds is None:
             return False
-        self.leaderboard.add_laps(track_key, driver_name, driver_type, new_laps, last_lap_seconds)
+        self.leaderboard.add_laps(track_key, driver_name, driver_type, new_laps, lap_seconds)
         return True
 
     def refresh(self) -> None:

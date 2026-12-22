@@ -69,7 +69,7 @@ flowchart LR
 ### Steuerung
 
 - `control.py` verbindet alles und ist die einzige Schnittstelle fürs Frontend.
-- Ein Befehl läuft, bis ein neuer kommt oder er fertig ist: `watch` (zuschauen), `drive`, `set_up_track`, `drive_to_start`, `train`.
+- Ein Befehl läuft, bis ein neuer kommt oder er fertig ist: `watch` (zuschauen), `drive`, `battle` (Rennen gegen das Player-Car), `set_up_track`, `drive_to_start`, `train`.
 - Ohne Befehl läuft `watch`, damit es immer ein Live-Bild gibt. Stopp ist einfach der Befehl `watch`.
 - Beim Fahren pro State eine Aktion von -1 bis 1, linear umgerechnet in Throttle 0 bis 100, genau wie in der Simulation. Ohne State gibt es kein Gas.
 - Nach jedem Befehl, auch bei einem Fehler, wird das Gas auf 0 gesetzt.
@@ -127,7 +127,7 @@ flowchart LR
 
 ### Aufzeichnung
 
-- `run_recorder.py` schreibt bei `drive` und `train` jeden fertigen Snapshot als CSV-Zeile nach `runs/`, zum Debuggen und um Modelle zu vergleichen.
+- `run_recorder.py` schreibt bei `drive`, `battle` und `train` jeden fertigen Snapshot als CSV-Zeile nach `runs/`, zum Debuggen und um Modelle zu vergleichen.
 - Dazu kommen Modell, Strecke, Spur und Git-Commit, denn zwei Fahrten sind nur unter gleichen Bedingungen vergleichbar.
 - Gespeichert werden nur Rohwerte. Rundenzeiten oder Aussetzer lassen sich daraus später berechnen.
 - Das Kamerabild fehlt, es wären etwa 10 GB pro Minute. Warum das Auto in einem Bild nicht erkannt wurde, sieht man deshalb nicht.

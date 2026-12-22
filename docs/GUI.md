@@ -123,6 +123,7 @@ Dass der Kasten über dem Bild liegt, erledigt das Layout von Qt: Kamerabild, Ka
 | ■ | stoppen, also zurück zum reinen Zuschauen | ein Befehl läuft |
 | Rescan | Strecke einrichten, das Auto fährt dabei eine langsame Runde | Arduino verbunden, kein anderer Befehl läuft |
 | Back to start | langsam bis kurz vor den Start fahren | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
+| Battle | Rennen Modell gegen Mensch, siehe unten | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft, `TRACK_PLAYER_CAR` in `config.py` an |
 | Train | geladenes Modell auf der echten Bahn weitertrainieren (siehe [Training auf der echten Bahn](Training_echte_Bahn.md)), ■ stoppt und speichert das Modell, in der Modellauswahl erscheint es nach einem Neustart der GUI | Arduino verbunden, Strecke eingerichtet, kein anderer Befehl läuft |
 | Calibrate blue, Calibrate green | nach einem Klick auf den blauen beziehungsweise grünen Punkt im Kamerabild dessen Farbbereich neu messen | Kamerabild da, kein anderer Befehl läuft, auch ohne Arduino |
 
@@ -153,9 +154,36 @@ sequenceDiagram
 
 Der neue Bereich gilt sofort, aber nur bis die Anwendung beendet wird. Beim nächsten Start gilt wieder der Standard aus `config.py`. Ob es geklappt hat, steht in der Statusleiste, bei Blau erscheint außerdem der Auto-Punkt. Wie der Bereich berechnet wird, steht unter [Auto-Tracking](Perception_Auto_Tracking.md).
 
+### Battle
+
+Im Battle fährt ein Mensch mit dem Handregler gegen das Modell, über fünf Runden (`BATTLE_LAPS` in `config.py`). Vorher stellt man beide Autos kurz vor den Start, das Modellauto am einfachsten mit Back to start.
+
+```mermaid
+flowchart LR
+    K["<b>Countdown</b><br/>Ampel über dem Bild,<br/>das Modell wartet"] --> R["<b>Rennen</b><br/>Runden, letzte und<br/>beste Zeit"]
+    R -->|"Modell im Ziel"| W["<b>Zieleinlauf</b><br/>Modell hält an,<br/>Spieler fährt zu Ende"]
+    W --> P["<b>Ergebnis</b><br/>Popup und Leaderboard"]
+    K & R & W -.->|"■"| A["Abbruch<br/>ohne Ergebnis"]
+
+    classDef phase fill:#ffc9c9,stroke:#c92a2a,stroke-width:2px,color:#000
+    classDef ende fill:#dee2e6,stroke:#495057,stroke-width:2px,color:#000
+    class K,R,W,P phase
+    class A ende
+```
+
+Den Ablauf steuert der Controller, die GUI zeigt ihn nur an. Der Countdown könnte auch in der GUI laufen, dann wären Ampel und Losfahren aber zwei getrennte Uhren. So steht die Zeit bis zum Start in der Telemetrie, und das Modell fährt genau dann los, wenn die Ampel grün wird. Außerdem ist das Battle damit ein normaler Befehl: ■ hält es in jeder Phase an, und die anderen Knöpfe sind so lange gesperrt.
+
+Im Countdown gehen nacheinander drei rote Lampen an, beim Start werden alle grün. Ist eines der Autos nicht erkannt, steht das unter der Zahl, denn ohne Erkennung zählen keine Runden. Den Handregler kann die Software nicht sperren. Wer zu früh losfährt und noch im Countdown über die Startlinie kommt, schadet sich aber selbst: Gemessen wird erst ab der nächsten Überfahrt, der Frühstart kostet also eine ganze Runde.
+
+Während des Rennens sind die Statuswerte ausgeblendet. Stattdessen steht über dem Kamerabild eine Leiste mit gefahrenen Runden, letzter und bester Rundenzeit für beide Autos. Sie liegt nicht auf dem Bild, damit sie die Strecke nicht verdeckt. Gefahren wird wie mit ▶, auch nach einem Crash: Das Modell wartet, bis sein Auto wieder auf der Spur steht, und die Uhr läuft weiter.
+
+Nach seiner letzten Runde hält das Modell an. Ist der Spieler noch unterwegs, hat er noch 15 Sekunden für den Rest (`BATTLE_PLAYER_FINISH_SECONDS` in `control.py`). Ohne diese Zeit würde einem knapp langsameren Spieler immer die letzte Runde fehlen, ohne Grenze käme das Ergebnis nie, wenn er aufgibt. Gewonnen hat, wer zuerst alle Runden gefahren ist. Runden darüber hinaus zählen nicht.
+
+Das Popup zeigt für beide Autos die beste und die durchschnittliche Runde. Das Modell steht dann schon im Leaderboard, der Spieler kann dort seinen Namen eingeben und sieht seinen Platz. Schließt er das Popup ohne Namen, wird er nicht eingetragen. Das Namensfeld in der Leaderboard-Leiste gilt nur für Runden mit ▶.
+
 ### Statusleiste
 
-Ganz unten steht links die letzte Meldung des Controllers, etwa „Strecke eingerichtet.“ oder warum das Einrichten fehlgeschlagen ist. Rechts stehen der laufende Befehl („Bereit“, „Fährt“, „Strecke wird eingerichtet“, „Fährt zum Start“, „Training“, „Punkt wird kalibriert“) und ob ein Arduino verbunden ist.
+Ganz unten steht links die letzte Meldung des Controllers, etwa „Strecke eingerichtet.“ oder warum das Einrichten fehlgeschlagen ist. Rechts stehen der laufende Befehl („Bereit“, „Fährt“, „Battle“, „Strecke wird eingerichtet“, „Fährt zum Start“, „Training“, „Punkt wird kalibriert“) und ob ein Arduino verbunden ist.
 
 In der Skizze gibt es die Statusleiste nicht. Ohne sie gingen aber alle Meldungen verloren, und ob das Einrichten geklappt hat, sähe man nur im Terminal.
 

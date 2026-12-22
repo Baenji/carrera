@@ -97,7 +97,7 @@ flowchart TD
 ### Mitteln über die Fahrt
 
 - Jeder Polygonpunkt hat eine Summe und eine Anzahl. Der Durchschnitt ist Summe durch Anzahl, alle Runden zählen gleich.
-- Eine Fahrt geht von ▶ bis ■. Neu beginnt die Heatmap bei ▶, bei einem anderen Modell und auf einer neuen Strecke.
+- Eine Fahrt geht von ▶ bis ■. Neu beginnt die Heatmap bei ▶ und Battle, bei einem anderen Modell und auf einer neuen Strecke.
 - Warum kein gleitender Mittelwert? Das Modell fährt deterministisch, jede Runde ist eine Stichprobe vom selben Verhalten. Dafür ist der Durchschnitt die beste Schätzung, ein gleitender Mittelwert rauscht mehr.
 
 ### Farbskala

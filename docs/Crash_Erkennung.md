@@ -40,8 +40,8 @@ flowchart TD
 
 ### Wann geprüft wird
 
-- Nur wenn das Modell fährt (Befehl `drive`) oder eine Trainingsepisode läuft.
-- Nicht beim Einrichten, beim Fahren zum Start oder beim Zuschauen. Wird das Auto dort von Hand umgesetzt, ist das kein Fehler des Modells.
+- Nur wenn das Modell fährt (Befehle `drive` und `battle`) oder eine Trainingsepisode läuft.
+- Nicht beim Einrichten, beim Fahren zum Start, im Countdown eines Battles oder beim Zuschauen. Wird das Auto dort von Hand umgesetzt, ist das kein Fehler des Modells.
 - Jeder neue Befehl und jede neue Trainingsepisode beginnt ohne Crash (`reset()`).
 
 ### Drei Regeln
