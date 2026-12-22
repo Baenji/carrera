@@ -38,7 +38,7 @@ from pathlib import Path
 
 import numpy as np
 import serial
-from stable_baselines3 import PPO
+from stable_baselines3 import PPO, SAC, TD3
 
 import arduino
 import config
@@ -85,6 +85,20 @@ def find_model_files() -> list[Path]:
     return sorted(MODEL_FOLDER.glob("*.zip"), reverse=True)
 
 
+def load_model_file(model_file: Path):
+    """Lädt ein Modell mit dem passenden Algorithmus. Der steht vorne im Dateinamen, wie ihn
+    src/sim/train.py vergibt: td3_..., sac_..., sonst PPO (ppo_... und ältere Namen).
+    PPO.load kann kein TD3- oder SAC-Modell laden, weil deren Netze anders aufgebaut sind."""
+    if model_file.name.startswith("td3_"):
+        algorithm = TD3
+    elif model_file.name.startswith("sac_"):
+        algorithm = SAC
+    else:
+        algorithm = PPO
+    # Auf der CPU, weil das Netz winzig ist: Eine Vorhersage dauert unter 0,1 ms.
+    return algorithm.load(model_file, device="cpu")
+
+
 def convert_action_to_throttle(action: float) -> int:
     """Aktion -1 bis 1 linear auf Throttle 0 bis 100, genau wie in src/sim/environment.py (step)."""
     return round((action + 1) / 2 * 100)
@@ -129,8 +143,7 @@ class Controller:
             self.message = f"Ohne Arduino gestartet: {error}"
             print(f"[steuerung] {self.message}")
         self.perception = Perception(track_player_car=config.TRACK_PLAYER_CAR)
-        # Auf der CPU, weil das Netz winzig ist: Eine Vorhersage dauert unter 0,1 ms.
-        self.model = PPO.load(MODEL_FILE, device="cpu")
+        self.model = load_model_file(MODEL_FILE)
         self.model_file = MODEL_FILE
         self.commands: queue.Queue[str | None] = queue.Queue()
         self.running_command = "watch"
@@ -216,7 +229,7 @@ class Controller:
         bleibt das alte, denn predict() würde sonst erst beim Fahren abstürzen.
         """
         try:
-            model = PPO.load(model_file, device="cpu")
+            model = load_model_file(model_file)
         except Exception as error:  # z. B. eine kaputte Datei
             self.message = f"Modell {model_file.name} lässt sich nicht laden: {error}"
             return

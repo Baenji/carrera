@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
-from stable_baselines3 import PPO
+from stable_baselines3 import PPO, SAC, TD3
 from environment import CarreraEnv
 
 # Welches Modell? Entweder als Argument angeben (python evaluate.py models/ppo_...zip),
@@ -14,7 +14,15 @@ else:
 print(f"Lade Modell: {pfad}")
 
 env = CarreraEnv()
-model = PPO.load(pfad)
+# Der Algorithmus steht vorne im Namen (td3_..., sac_..., sonst PPO). Bei best_model.zip steht er im Ordnernamen.
+# PPO.load kann kein TD3- oder SAC-Modell laden, weil deren Netze anders aufgebaut sind.
+modell_name = pfad.parent.name if pfad.name == "best_model.zip" else pfad.name
+if modell_name.startswith("td3_"):
+    model = TD3.load(pfad)
+elif modell_name.startswith("sac_"):
+    model = SAC.load(pfad)
+else:
+    model = PPO.load(pfad)
 
 # Eine Episode fahren und alles mitschreiben
 obs, _ = env.reset(seed=0) # seed 0 sorgt dafür, das alle Modelle für Evaluate an der selben Stelle mit der selben Geschwindigkeit starten
