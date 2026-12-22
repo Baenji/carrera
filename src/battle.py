@@ -137,6 +137,9 @@ class CountdownOverlay(QWidget):
         font.setBold(True)
         font.setPixelSize(max(int(text_height), 1))
         path = QPainterPath()
+        # Manche Schriften setzen Buchstaben aus überlappenden Teilen zusammen. Ohne WindingFill bleiben
+        # die Überlappungen leer, und der dunkle Rand scheint durch.
+        path.setFillRule(Qt.WindingFill)
         path.addText(0, 0, font, text)
         path.translate(center - path.boundingRect().center())
         # Erst der Rand, dann die Füllung darüber, sonst macht der Rand die Schrift dünner

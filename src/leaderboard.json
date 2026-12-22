@@ -33,7 +33,25 @@
         "driver_type": "modell",
         "best_lap_seconds": 2.346,
         "best_lap_date": "2026-12-18 14:51",
-        "laps": 25
+        "laps": 50
+      },
+      "Felix": {
+        "driver_type": "mensch",
+        "best_lap_seconds": 2.207,
+        "best_lap_date": "2026-12-22 15:50",
+        "laps": 5
+      },
+      "Benny": {
+        "driver_type": "mensch",
+        "best_lap_seconds": 2.495,
+        "best_lap_date": "2026-12-22 15:52",
+        "laps": 5
+      },
+      "jojo": {
+        "driver_type": "mensch",
+        "best_lap_seconds": 2.308,
+        "best_lap_date": "2026-12-22 15:54",
+        "laps": 8
       }
     }
   }
