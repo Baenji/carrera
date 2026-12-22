@@ -1,6 +1,6 @@
 """Zeichnet jede Fahrt auf, zum Debuggen und um Modelle zu vergleichen.
 
-Eine Fahrt ist ein Befehl drive oder train. Pro Fahrt entsteht ein Ordner in runs/ (nicht im Git):
+Eine Fahrt ist ein Befehl drive, battle oder train. Pro Fahrt entsteht ein Ordner in runs/ (nicht im Git):
   runs/<Datum_Uhrzeit>_<Befehl>_<Modell>/
     run.json        unter welchen Bedingungen gefahren wurde: Modell, Strecke, Code-Stand. Nur
                     Fahrten mit gleicher Strecke und Spur lassen sich direkt vergleichen.
@@ -13,7 +13,8 @@ Zum Lesen der CSV:
   - Zeiten zählen in Sekunden ab dem ersten Bild der Fahrt, auch der Crash-Zeitpunkt.
   - Die Crash-Spalten sind ab dem Bild gefüllt, in dem der Crash erkannt wurde. Passiert ist er
     vorher, bei crash_time_seconds.
-  - throttle bedeutet je nach Befehl etwas anderes: Bei drive ist es das Gas, das das Modell aus
+  - Bei battle beginnt die Aufzeichnung mit dem Countdown, dort ist throttle 0 und action leer.
+  - throttle bedeutet je nach Befehl etwas anderes: Bei drive und battle ist es das Gas, das das Modell aus
     diesem Bild berechnet hat. Bei train ist es das Gas, mit dem das Auto in diesem Bild fuhr, das
     neue steht erst in der nächsten Zeile. Die Spalte action ist bei train leer.
 

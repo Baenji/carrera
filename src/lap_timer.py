@@ -43,18 +43,32 @@ class LapTimer:
         # Vollständige Runden seit dem letzten reset(). Daran erkennt das Leaderboard, dass eine Runde
         # fertig ist (zwei Runden können gleich lang sein, die Zeit allein reicht dafür nicht).
         self.lap_count = 0
+        self.lap_times_seconds: list[float] = []  # Zeiten aller dieser Runden, für den Durchschnitt
+        self.lap_limit: int | None = None  # nach so vielen Runden ist Schluss, None = ohne Ende
 
-    def reset(self) -> None:
-        """Neue Fahrt: vergisst alle Zeiten, gemessen wird wieder ab der nächsten Überfahrt."""
+    def reset(self, lap_limit: int | None = None) -> None:
+        """Neue Fahrt: vergisst alle Zeiten, gemessen wird wieder ab der nächsten Überfahrt.
+
+        lap_limit: Nach so vielen Runden ist das Auto im Ziel, und es wird nicht weiter gemessen. Der
+        Zieleinlauf steht dann in lap_start_seconds, das ist die letzte Überfahrt der Startlinie.
+        """
         self.lap_start_seconds = None
         self.previous_lap_fraction = None
         self.visited_sectors = set()
         self.last_lap_seconds = None
         self.best_lap_seconds = None
         self.lap_count = 0
+        self.lap_times_seconds = []
+        self.lap_limit = lap_limit
+
+    def is_finished(self) -> bool:
+        """True, sobald das Auto alle Runden aus reset(lap_limit) gefahren ist."""
+        return self.lap_limit is not None and self.lap_count >= self.lap_limit
 
     def update(self, time_seconds: float, lap_fraction: float | None) -> None:
         """Nimmt den Anteil der Runde aus einem Bild auf. None = Auto nicht erkannt."""
+        if self.is_finished():
+            return
         if lap_fraction is None:
             # Die Runde läuft weiter. Taucht das Auto hinter der Startlinie wieder auf, zählt das als
             # Überfahrt, weil previous_lap_fraction noch vom Bild vor dem Aussetzer stammt. Die Runde
@@ -72,6 +86,7 @@ class LapTimer:
             ):
                 self.last_lap_seconds = time_seconds - self.lap_start_seconds
                 self.lap_count += 1
+                self.lap_times_seconds.append(self.last_lap_seconds)
                 if self.best_lap_seconds is None or self.last_lap_seconds < self.best_lap_seconds:
                     self.best_lap_seconds = self.last_lap_seconds
                 self.start_lap(time_seconds)

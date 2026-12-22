@@ -6,7 +6,8 @@ Aus dem Ordner src/ starten (Kamera angeschlossen, Arduino optional):
 Aufbau wie in der Skizze (gui-mockup.jpeg): oben die Knöpfe, darunter das Kamerabild mit den
 Statuswerten unten links. Der Knopf am rechten Rand klappt die Seitenleiste auf, dort lassen sich
 die Ebenen über dem Kamerabild ein- und ausschalten und das Modell wählen. Der Knopf am linken Rand
-klappt das Leaderboard auf, mit Bestzeit und Runden pro Modell (siehe leaderboard.py).
+klappt das Leaderboard auf, mit Bestzeit und Runden pro Modell (siehe leaderboard.py). Der Knopf
+Battle startet ein Rennen Modell gegen Mensch, seine Anzeigen stehen in battle.py.
 
 Die GUI kennt nur den Controller (siehe control.py). Die Knöpfe legen Befehle in seine Queue, und
 ein Timer holt etwa 30-mal pro Sekunde get_telemetry() und zeichnet den letzten fertigen Snapshot.
@@ -47,9 +48,10 @@ from PySide6.QtWidgets import (
 import pyqtgraph as pg
 
 import config
-from control import Controller, Telemetry, find_model_files
+from battle import BattleBoard, BattleResultDialog, CountdownOverlay
+from control import BattleResult, Controller, Telemetry, find_model_files
 from heatmap import HeatmapCurve, HeatmapLegend, TrackHeatmap
-from leaderboard import LeaderboardPanel
+from leaderboard import MODEL, LeaderboardPanel, create_model_name, create_track_key
 from snapshot import Snapshot
 
 TELEMETRY_INTERVAL_MS = 33  # etwa 30 Abfragen pro Sekunde, wie im Sequenzdiagramm
@@ -70,6 +72,7 @@ SPEED_HEATMAP_MIN_RANGE_M_PER_S = 0.2
 COMMAND_NAMES = {
     "watch": "Bereit",
     "drive": "Fährt",
+    "battle": "Battle",
     "set_up_track": "Strecke wird eingerichtet",
     "drive_to_start": "Fährt zum Start",
     "train": "Training",
@@ -82,6 +85,9 @@ QPushButton#panel { padding: 0; }
 QLabel#status { background: rgba(0, 0, 0, 170); color: white; font-family: monospace;
                 font-size: 15px; padding: 8px; }
 QLabel#heading { font-size: 20px; font-weight: bold; }
+QLabel#battle { background: #141517; color: white; font-family: monospace; font-size: 15px; padding: 6px; }
+QLabel#winner { font-size: 36px; font-weight: bold; }
+QDialog QLabel, QDialog QLineEdit { font-size: 20px; }
 QFrame#legend { background: rgba(0, 0, 0, 170); }
 QFrame#legend QLabel { color: white; font-family: monospace; font-size: 15px; }
 """
@@ -155,6 +161,7 @@ class MainWindow(QMainWindow):
         self.shown_lane_polygon: np.ndarray | None = None
         self.shown_command = "watch"  # um den Start einer Fahrt zu erkennen
         self.shown_model_name: str | None = None
+        self.shown_battle_result: BattleResult | None = None  # damit das Popup nur einmal erscheint
         self.frame_size_px: tuple[int, int] | None = None  # (Breite, Höhe) des Kamerabilds
         # None ohne eingerichtete Strecke
         self.throttle_heatmap: TrackHeatmap | None = None
@@ -172,6 +179,15 @@ class MainWindow(QMainWindow):
         self.back_to_start_button = QPushButton("Back to start")
         self.back_to_start_button.setToolTip("Langsam bis kurz vor den Start fahren und anhalten")
         self.back_to_start_button.clicked.connect(controller.start_drive_to_start)
+        self.battle_button = QPushButton("Battle")
+        if config.TRACK_PLAYER_CAR:
+            self.battle_button.setToolTip(
+                f"Modell gegen Mensch über {config.BATTLE_LAPS} Runden. "
+                "Vorher beide Autos kurz vor den Start stellen (Back to start)."
+            )
+        else:
+            self.battle_button.setToolTip("Geht nur mit TRACK_PLAYER_CAR = True in config.py")
+        self.battle_button.clicked.connect(controller.start_battle)
         self.train_button = QPushButton("Train")
         self.train_button.setToolTip(
             "Geladenes Modell auf der echten Bahn weitertrainieren, ■ stoppt und speichert. "
@@ -192,6 +208,7 @@ class MainWindow(QMainWindow):
             self.drive_button,
             self.rescan_button,
             self.back_to_start_button,
+            self.battle_button,
             self.train_button,
             *self.calibrate_buttons.values(),
         ):
@@ -247,6 +264,10 @@ class MainWindow(QMainWindow):
         # Leaderboard: Knopf am linken Bildrand, die Leiste selbst links neben dem Kamerabild
         self.leaderboard_panel = LeaderboardPanel()
         image_area.addWidget(self.leaderboard_panel.toggle_button, 0, 0, Qt.AlignLeft | Qt.AlignVCenter)
+        # Battle: Ampel über dem ganzen Kamerabild, die Rundenzeiten in einer Leiste darüber
+        self.countdown_overlay = CountdownOverlay()
+        image_area.addWidget(self.countdown_overlay, 0, 0)
+        self.battle_board = BattleBoard()
 
         # Seitenleiste: jede Ebene lässt sich ein- und ausschalten, Standard wie in der Skizze
         self.side_panel = QWidget()
@@ -298,6 +319,7 @@ class MainWindow(QMainWindow):
 
         left_column = QVBoxLayout()
         left_column.addLayout(button_row)
+        left_column.addWidget(self.battle_board)
         left_column.addLayout(image_area, stretch=1)
         main_layout = QHBoxLayout()
         main_layout.addWidget(self.leaderboard_panel)
@@ -371,13 +393,14 @@ class MainWindow(QMainWindow):
         """Läuft im Takt des Timers: holt den letzten Stand vom Controller und zeichnet ihn."""
         telemetry = self.controller.get_telemetry()
         lane_changed = telemetry.lane_polygon is not self.shown_lane_polygon
-        drive_started = telemetry.running_command == "drive" and self.shown_command != "drive"
+        command_changed = telemetry.running_command != self.shown_command
+        drive_started = command_changed and telemetry.running_command in ("drive", "battle")
         model_changed = telemetry.model_name != self.shown_model_name
         if lane_changed:
             self.shown_lane_polygon = telemetry.lane_polygon
             self.draw_lane(telemetry.lane_polygon)
-        # Die Heatmaps zeigen den Durchschnitt einer Fahrt. Neu beginnen sie bei jedem ▶, bei einem
-        # anderen Modell und auf einer neuen Strecke, weil dann die alten Polygonpunkte nicht mehr passen.
+        # Die Heatmaps zeigen den Durchschnitt einer Fahrt. Neu beginnen sie bei jedem ▶ und Battle, bei
+        # einem anderen Modell und auf einer neuen Strecke, weil dann die alten Polygonpunkte nicht mehr passen.
         if lane_changed or drive_started or model_changed:
             self.reset_heatmaps(telemetry.lane_polygon)
         self.shown_command = telemetry.running_command
@@ -388,9 +411,30 @@ class MainWindow(QMainWindow):
             if telemetry.lane_polygon is not None:
                 self.update_heatmaps(telemetry.snapshot)
         self.status_label.setText(create_status_text(telemetry))
+        self.status_label.setVisible(telemetry.running_command != "battle")  # dann gilt battle_board
+        self.battle_board.update_from_telemetry(telemetry)
+        self.countdown_overlay.update_from_telemetry(telemetry)
         self.leaderboard_panel.update_from_telemetry(telemetry)  # auch zugeklappt, sonst fehlen Runden
         self.update_buttons(telemetry)
         self.update_status_bar(telemetry)
+        if telemetry.battle_result is not None and telemetry.battle_result is not self.shown_battle_result:
+            self.shown_battle_result = telemetry.battle_result
+            self.show_battle_result(telemetry)
+
+    def show_battle_result(self, telemetry: Telemetry) -> None:
+        """Trägt das Modell ins Leaderboard ein und öffnet das Popup, in dem sich der Spieler einträgt."""
+        result = telemetry.battle_result
+        track_key = create_track_key(*telemetry.track_layout)
+        self.leaderboard_panel.record_laps(
+            track_key,
+            create_model_name(telemetry.model_name),
+            MODEL,
+            len(result.model_lap_times_seconds),
+            min(result.model_lap_times_seconds),
+        )
+        self.leaderboard_panel.refresh()
+        # open() statt exec(): exec() würde hier den Timer blockieren, und das Kamerabild bliebe stehen
+        BattleResultDialog(result, track_key, self.leaderboard_panel, parent=self).open()
 
     def reset_heatmaps(self, lane_polygon: np.ndarray | None) -> None:
         """Leere Heatmaps für eine neue Fahrt, ohne Strecke gar keine."""
@@ -492,6 +536,9 @@ class MainWindow(QMainWindow):
         self.drive_button.setEnabled(can_move_car and (self.is_busy or track_ready))
         self.rescan_button.setEnabled(can_move_car and not self.is_busy)
         self.back_to_start_button.setEnabled(can_move_car and track_ready and not self.is_busy)
+        self.battle_button.setEnabled(
+            can_move_car and track_ready and not self.is_busy and config.TRACK_PLAYER_CAR
+        )
         self.train_button.setEnabled(can_move_car and track_ready and not self.is_busy)
         for button in self.calibrate_buttons.values():
             button.setEnabled(telemetry.worker_running and telemetry.snapshot is not None and not self.is_busy)
