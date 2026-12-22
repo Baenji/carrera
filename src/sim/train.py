@@ -33,17 +33,15 @@ if __name__ == "__main__":
     if ALGORITHM == "sac":
         model = SAC("MlpPolicy", env,
                 gamma=0.9967, # wie bei PPO: hängt an dt, ca. 5 s Vorausschau
-                learning_rate=3e-4, # Standardwert von SAC
+                learning_rate=1e-4, # kleiner als der Standard 3e-4: mit 3e-4 sprang der critic_loss und das Training brach mittendrin ein
                 buffer_size=300_000, # so viele Erfahrungen werden gespeichert, die ältesten fallen raus
                 learning_starts=5_000, # die ersten Schritte nur zufällig fahren und sammeln, erst dann lernen
-                batch_size=256, # Erfahrungen pro Gradientenschritt, zufällig aus dem Buffer gezogen
+                batch_size=512, # Erfahrungen pro Gradientenschritt, zufällig aus dem Buffer gezogen -> Mittelwert über mehr Erfahrungen, ruhigere Gradienten
                 train_freq=1, # nach jeder Runde (ein Schritt in allen n_envs, also 8 Erfahrungen) ...
                 gradient_steps=1, # ... ein Lernschritt
                 tau=0.005, # wie schnell das Zielnetz dem gelernten Netz nachzieht (klein = stabiler)
                 verbose=1, tensorboard_log="./tb_logs/",
-                use_sde=True, # wie bei PPO: Abweichung bleibt mehrere Schritte gleich
-                sde_sample_freq=24, # alle 24 Schritte neue Abweichung
-                policy_kwargs=dict(log_std_init=-2)) # Startwert der Streuung, wird mitgelernt
+                use_sde=False) # SAC regelt die Exploration selbst über ent_coef. Mit gSDE blieb das Rauschen bei 0,13 hängen und ent_coef fiel auf fast 0 -> das Modell probierte nichts Neues mehr
     else:
         model = PPO("MlpPolicy", env,
                 gamma= 0.9967, # wie stark zukünftige Rewards zählen
@@ -61,7 +59,7 @@ if __name__ == "__main__":
         CarreraEnv(),                                  # eigenes Env nur zum Testen
         best_model_save_path=f"models/{name}",         # Ordner, darin liegt best_model.zip
         eval_freq=25_000 // n_envs,                    # alle 25k Schritte testen (zählt pro Env, daher // n_envs)
-        n_eval_episodes=20,                            # über 20 Episoden mitteln
+        n_eval_episodes=50,                            # über 50 Episoden mitteln: Start und Startgeschwindigkeit sind zufällig, mit 20 schwankte der Mittelwert stärker als der Fortschritt
         deterministic=True,                            # ohne Rauschen testen, so wie du später fährst
     )
 
